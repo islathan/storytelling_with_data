@@ -4,9 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Greenfield. The repo currently contains only the coursework brief and the dataset. There is no code, build system, linter, or test setup yet, and the directory is not a git repository. Update this file once a toolchain exists.
+Early prototype: Vite + Three.js (vanilla JS, no framework). No linter or tests yet. Requires Node 20 (Vite is pinned to 6.x for that reason). Blender models, if any, would be exported as glTF/GLB.
 
-The stack is not decided. The team is leaning towards Three.js, possibly with Blender models (exported as glTF/GLB). Don't assume a bundler or framework until one is added.
+## Commands
+
+- `npm install`
+- `npm run dev`: runs `prep-data`, then starts the Vite dev server
+- `npm run build`: runs `prep-data`, then builds to `dist/`
+- `npm run prep-data`: regenerates `public/data/launches.json` from the CSVs
+
+`public/data/` is generated and gitignored. If the app 404s on `/data/launches.json`, run `prep-data`.
+
+## Code layout
+
+- `scripts/prep-data.mjs` turns the CSVs into one compact JSON file. Launches are stored column-wise, categorical columns as indices into `cats` lookup tables, and `launches.site` is already resolved to an index into `sites`.
+- `src/main.js` is the whole scene. It builds a globe with a graticule (no Earth texture yet), one `Points` object for all 7500 launches, and separate pickable site marker meshes. Filtering (year, country, failures-only) is done in the point shader via uniforms, so the JS side only sets uniforms and recomputes the HUD stats. It uses top-level `await` to load data, which is why `vite.config.js` sets `build.target` to `es2022`.
+- `index.html` and `src/style.css` hold the HUD (timeline, play button, filters).
 
 ## Context: university assignment
 
@@ -39,9 +52,8 @@ Caveats to keep in mind when telling stories:
 - `country` in `launches.csv` is a coarse bucket (USA, USSR, Russia, China, Europe, Japan, India, Other).
 - Categorical vocabularies: 9 `orbit` values (LEO, SSO, GEO, ISS, GTO, MEO, TLI, HEO, Interplanetary), 18 `mission_type` values, 5 `rocket_era` values (Cold War, Post-Cold War, Post-Soviet, Modern, New Space).
 
-## Architecture guidance for when code is added
+## Design direction
 
-- Keep the data layer separate from rendering. Pre-process the CSVs once into compact JSON (or similar) for the browser, with the joins above resolved, instead of parsing 7500 rows of CSV in the render loop.
-- Launch sites have real lat/lon, so a globe with sites as anchors is the natural spatial base. Time (1957–2024, via `year`) is the natural animation and filter axis.
-- Use instanced rendering (`InstancedMesh`/points) for the 7500 launches, since one mesh per launch will be slow, and keep filters (country, mission type, orbit, success) as GPU/attribute updates.
-- Blender assets should be exported as glTF/GLB with a compression pipeline (Draco/meshopt), and kept small enough to load quickly for a WebXR/browser demo.
+- Launch sites have real lat/lon, so the globe with sites as anchors is the spatial base. Time (1957–2024, via `year`) is the animation and filter axis.
+- Keep the data layer separate from rendering. Extend `prep-data.mjs` when a view needs new fields.
+- Blender assets should be GLB with Draco/meshopt compression, small enough for a quick browser or WebXR demo.

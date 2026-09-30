@@ -1,1 +1,4 @@
 swd-ws2026-formales.pdf
+node_modules/
+dist/
+public/data/

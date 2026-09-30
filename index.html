@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Space Launches 1957–2024</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="hud">
+      <h1>Space Launches <span id="range"></span></h1>
+      <div id="controls">
+        <button id="play">▶</button>
+        <input id="year" type="range" min="1957" max="2024" value="2024" />
+        <output id="year-out">2024</output>
+      </div>
+      <label>Country
+        <select id="country"><option value="">All</option></select>
+      </label>
+      <label><input id="failed" type="checkbox" /> Failures only</label>
+      <div id="stats"></div>
+    </div>
+    <div id="tooltip" hidden></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

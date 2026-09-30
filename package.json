@@ -1,0 +1,19 @@
+{
+  "name": "storytelling-with-data-space",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "prep-data": "node scripts/prep-data.mjs",
+    "dev": "npm run prep-data && vite",
+    "build": "npm run prep-data && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "d3-dsv": "^3.0.1",
+    "vite": "^6.0.0"
+  }
+}

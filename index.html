@@ -49,6 +49,7 @@
     <div id="toggles">
       <button id="t-shells" class="on" aria-pressed="true">Orbit shells</button>
       <button id="t-labels" class="on" aria-pressed="true">Labels</button>
+      <button id="t-game" class="primary">Play the game</button>
     </div>
 
     <aside id="card" class="panel" hidden>
@@ -69,6 +70,57 @@
         <button data-v="0.5">½×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button>
       </div>
     </footer>
+
+
+    <!-- Game mode (PLAN.md §7) -->
+    <div id="game" hidden>
+      <section id="start" class="overlay" hidden>
+        <p class="eyebrow">Storytelling with Data · FHV 2026</p>
+        <h1>Orbit of History</h1>
+        <p class="lead">7,500 rocket launches, 1957–2024. Guess how many your country launched in each era, then watch what the dataset says.</p>
+        <div class="start-actions">
+          <button id="start-play" class="primary big">Play with your phone</button>
+          <button id="start-explore" class="big">Just explore</button>
+        </div>
+      </section>
+
+      <section id="lobby" class="overlay" hidden>
+        <h2>Join with your phone</h2>
+        <div id="qr-box">
+          <canvas id="qr" width="220" height="220"></canvas>
+          <div>
+            <p class="muted">Room code</p>
+            <p id="qr-code" class="code">····</p>
+            <p id="qr-url" class="muted small"></p>
+          </div>
+        </div>
+        <p id="lobby-status"></p>
+        <div id="lobby-blocs" class="bloc-buttons"></div>
+        <button id="lobby-back">Back to explore</button>
+      </section>
+
+      <div id="g-hud" hidden>
+        <header id="g-top">
+          <p id="g-bloc" class="eyebrow"></p>
+          <h2 id="g-level"></h2>
+          <p id="g-years" class="muted"></p>
+          <p id="g-year"></p>
+        </header>
+        <footer id="g-bottom">
+          <p id="g-taps"></p>
+          <div id="g-timer"><div id="g-timer-bar"></div></div>
+          <p class="muted small">Space = launch · Enter = continue · Esc = explore</p>
+        </footer>
+        <aside id="g-grid" class="panel"></aside>
+      </div>
+
+      <section id="g-card" class="panel" hidden>
+        <p id="g-card-eyebrow" class="eyebrow"></p>
+        <h2 id="g-card-title"></h2>
+        <div id="g-card-body"></div>
+        <div id="g-card-actions"></div>
+      </section>
+    </div>
 
     <div id="tooltip" hidden></div>
 

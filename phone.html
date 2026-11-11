@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#05070d" />
+    <title>Orbit of History · Controller</title>
+    <link rel="stylesheet" href="/src/phone/phone.css" />
+  </head>
+  <body>
+    <div id="banner" hidden>Connection lost, reconnecting…</div>
+
+    <main>
+      <section data-view="connecting">
+        <h1>Orbit of History</h1>
+        <p class="muted">Connecting…</p>
+      </section>
+
+      <section data-view="join" hidden>
+        <h1>Orbit of History</h1>
+        <p>Enter the room code shown on the big screen.</p>
+        <form id="join-form">
+          <input id="join-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" />
+          <button class="primary">Join</button>
+        </form>
+        <p id="join-error" class="error" hidden></p>
+      </section>
+
+      <section data-view="wait" hidden>
+        <h1>Orbit of History</h1>
+        <p id="wait-text">Connected. Look at the big screen.</p>
+      </section>
+
+      <section data-view="busy" hidden>
+        <h1>Someone else is playing</h1>
+        <p class="muted">Watch the big screen. You can play after them.</p>
+      </section>
+
+      <section data-view="pick" hidden>
+        <h2>Pick your country</h2>
+        <div id="blocs"></div>
+      </section>
+
+      <section data-view="ready" hidden>
+        <p id="ready-eyebrow" class="eyebrow"></p>
+        <h2 id="ready-title"></h2>
+        <p id="ready-text"></p>
+        <button id="ready-start" class="primary big">Start</button>
+      </section>
+
+      <section data-view="play" hidden>
+        <p id="play-time" class="muted">30 s</p>
+        <button id="launch" aria-label="Launch">LAUNCH</button>
+        <p id="play-count">0 taps</p>
+      </section>
+
+      <section data-view="reveal" hidden>
+        <h2>Watch the big screen</h2>
+        <p class="muted">Here come the real launches…</p>
+        <p id="reveal-guess"></p>
+      </section>
+
+      <section data-view="result" hidden>
+        <h2 id="result-title"></h2>
+        <div class="score">
+          <div><span>You</span><b id="r-guess"></b></div>
+          <div><span>Dataset</span><b id="r-target"></b></div>
+          <div><span>Accuracy</span><b id="r-acc"></b></div>
+        </div>
+        <p id="result-insight" class="small"></p>
+        <div id="result-actions"></div>
+      </section>
+
+      <section data-view="finale" hidden>
+        <h2>The sky is full</h2>
+        <p>Look at the big screen: how much should you trust this dataset?</p>
+        <button class="primary big" data-choice="explore">Explore freely</button>
+      </section>
+
+      <section data-view="explore" hidden>
+        <p class="eyebrow">Explore mode</p>
+        <div id="detail"><p class="muted">Tap a launch site or a launch on the big screen to see its details here.</p></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/phone/phone.js"></script>
+  </body>
+</html>

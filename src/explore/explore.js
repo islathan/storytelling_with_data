@@ -13,7 +13,7 @@ const fmt = (n) => n.toLocaleString('en-US');
 export function createExplore({ data, view, launches, playback, sites, shells, onCard = () => {} }) {
   const { cats, launches: L } = data;
   const filter = createFilter(data);
-  let active = true;
+  let active = false;
   let card = null; // { type: 'site' | 'launch', index }
 
   $('range').textContent = `Spaceflight ${data.minYear}–${data.maxYear}`;
@@ -248,9 +248,10 @@ export function createExplore({ data, view, launches, playback, sites, shells, o
   toggle('t-labels', (on) => sites.setLabelsVisible(on));
 
   $('info').addEventListener('click', () => $('notice').showModal());
-  let seen = false;
-  try { seen = localStorage.getItem('swd-notice-seen') === '1'; } catch { /* storage blocked */ }
-  if (!seen) {
+  function showNoticeOnce() {
+    let seen = false;
+    try { seen = localStorage.getItem('swd-notice-seen') === '1'; } catch { /* storage blocked */ }
+    if (seen) return;
     $('notice').showModal();
     try { localStorage.setItem('swd-notice-seen', '1'); } catch { /* storage blocked */ }
   }
@@ -261,6 +262,19 @@ export function createExplore({ data, view, launches, playback, sites, shells, o
   return {
     filter,
     getFilter: () => filter,
-    setActive(a) { active = a; },
+    /** Shows explore mode (again): restores this mode's filters in the shader. */
+    enter() {
+      active = true;
+      document.body.classList.add('mode-explore');
+      applyFilter();
+      if (!playback.playing) playback.seek(playback.timeY);
+      showNoticeOnce();
+    },
+    leave() {
+      active = false;
+      playback.play(false);
+      document.body.classList.remove('mode-explore');
+      $('tooltip').hidden = true;
+    },
   };
 }

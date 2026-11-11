@@ -9,7 +9,7 @@ Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementatio
 ## Commands
 
 - `npm install`
-- `npm run dev`: runs `prep-data`, then starts the Vite dev server
+- `npm run dev`: runs `prep-data`, then starts the Vite dev server on the LAN. Required for phone play: the phone opens `/phone.html?room=CODE` (QR on the start screen). On networks that block device-to-device traffic (university Wi-Fi), use a laptop or phone hotspot.
 - `npm run build`: runs `prep-data`, then builds to `dist/`
 - `npm run prep-data`: regenerates `public/data/launches.json` from the CSVs
 - `npm test`: runs `node --test` on `test/**/*.test.mjs`
@@ -24,6 +24,9 @@ Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementatio
 - `src/scene/launches.js`: all launch points; time, travel delay and filter bitmasks are uniforms (three r170 compiles ShaderMaterial as GLSL ES 3.00, so `int` bit ops work). `src/scene/rockets.js`: GPU ring buffer of 1,024 rockets with trails, motion computed in the vertex shader from the fire time. `src/explore/playback.js`: continuous time, fires rockets as time passes; shared with the game.
 - `src/explore/explore.js` + `cards.js`: filters, timeline with chapter bands, stats line, site/launch detail cards, click picking (sites by ray distance, launches by screen-space nearest point with globe occlusion).
 - `src/game/rules.js` holds the pure game rules (tolerance ±25% but at least ±2 taps, accuracy, empty-level skip), tested in `test/rules.test.mjs`. `prep-data.mjs` uses the same tolerance formula.
+- Phone link: `scripts/vite-relay.mjs` is a Vite plugin that relays `swd:*` custom events between the screen and phones over Vite's own WebSocket (rooms with 4-letter codes, 2 s pings, 6 s timeout) and serves `/__swd/info` (LAN URLs for the QR). `src/net/link.js` wraps `import.meta.hot` on both pages and is a stub in production builds. No separate backend.
+- `src/game/game.js`: game state machine (START → LOBBY → INTRO → PLAY → REVEAL → RESULT → … → FINALE → explore), driven by phone messages or mouse/Space/Enter/Esc on the big screen. Empty levels use phase EMPTY. `grid.js` renders the 7×4 unlock grid. `phone.html` + `src/phone/*` is the controller; it only renders the screen's `state` messages.
+- Modes: the app opens on the game start screen; `body.mode-game` / `body.mode-explore` switch which HUD is visible. `explore.enter()` / `leave()` restore explore filters and pause playback.
 - `index.html` and `src/style.css` hold the HUD: filter panel, toggles, detail card, timeline, data notice dialog.
 
 ## Context: university assignment

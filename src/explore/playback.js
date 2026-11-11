@@ -16,6 +16,7 @@ export function createPlayback({ data, launches, rockets, getFilter }) {
   let ptr = L.n; // order[ptr] is the next launch that has not fired yet
   let playing = false;
   let speed = 1;
+  let travelOverride = null; // years; set by the game while it drives time itself
   const listeners = new Set();
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
@@ -30,7 +31,7 @@ export function createPlayback({ data, launches, rockets, getFilter }) {
   const syncUniforms = () => {
     launches.uniforms.uTimeY.value = timeY;
     // While playing, points appear when their rocket arrives; when paused, immediately.
-    launches.uniforms.uTravel.value = playing ? FLIGHT_S * yearsPerSecond() : 0;
+    launches.uniforms.uTravel.value = travelOverride ?? (playing ? FLIGHT_S * yearsPerSecond() : 0);
   };
 
   function fireLaunch(i, now, overrides = {}) {
@@ -67,6 +68,8 @@ export function createPlayback({ data, launches, rockets, getFilter }) {
       emit();
     },
     setSpeed(s) { speed = s; syncUniforms(); emit(); },
+    /** Rocket travel time in years, or null to derive it from the playback speed. */
+    setTravelOverride(years) { travelOverride = years; syncUniforms(); },
     fireLaunch,
     /**
      * Moves time forward to `y`, firing rockets for the launches in between that pass

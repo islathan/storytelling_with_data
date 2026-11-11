@@ -8,6 +8,8 @@ import { createShells } from './scene/shells.js';
 import { createSites } from './scene/sites.js';
 import { createPlayback } from './explore/playback.js';
 import { createExplore } from './explore/explore.js';
+import { createGame } from './game/game.js';
+import { connect } from './net/link.js';
 import { loadData } from './data.js';
 
 const view = createView(document.getElementById('scene'));
@@ -24,9 +26,20 @@ scene.add(rockets.points);
 const sites = createSites(data);
 scene.add(sites.group);
 
+// The phone link only exists under `npm run dev` (Vite's WebSocket); otherwise a stub.
+const link = connect({ role: 'screen' });
+
 let explore = null;
 const playback = createPlayback({ data, launches, rockets, getFilter: () => explore.filter });
-explore = createExplore({ data, view, launches, playback, sites, shells });
+explore = createExplore({
+  data, view, launches, playback, sites, shells,
+  onCard: (card) => link.send('card', card), // mirror detail cards on the phone
+});
+const game = createGame({ data, view, launches, rockets, playback, link, onExit: () => explore.enter() });
+
+// Mode router: the app opens on the game's start screen (PLAN.md §7).
+document.getElementById('t-game').addEventListener('click', () => { explore.leave(); game.open(); });
+game.open();
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -35,6 +48,7 @@ renderer.setAnimationLoop(() => {
   last = nowMs;
   const now = nowMs / 1000;
   playback.update(dt, now);
+  game.update(now);
   rockets.update(now);
   sites.update(view.camera);
   view.update();
@@ -42,4 +56,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { swd: { data, view, playback, explore, rockets, launches } });
+Object.assign(window, { swd: { data, view, playback, explore, game, rockets, launches, link } });

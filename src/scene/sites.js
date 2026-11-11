@@ -19,8 +19,15 @@ export function createSites(data) {
     return m;
   });
 
-  const busiest = data.sites.map((s, i) => [s.launches, i]).sort((a, b) => b[0] - a[0]).slice(0, LABELLED_SITES);
-  const labels = busiest.map(([, i]) => {
+  // Label the busiest sites, skipping any within 3° of a busier labelled one (e.g. the Florida pads).
+  const byLaunches = data.sites.map((s, i) => [s.launches, i]).sort((a, b) => b[0] - a[0]);
+  const busiest = [];
+  for (const [, i] of byLaunches) {
+    if (busiest.length === LABELLED_SITES) break;
+    const near = busiest.some((j) => meshes[i].position.angleTo(meshes[j].position) < THREE.MathUtils.degToRad(3));
+    if (!near) busiest.push(i);
+  }
+  const labels = busiest.map((i) => {
     const el = document.createElement('div');
     el.className = 'site-label';
     el.textContent = data.sites[i].name;

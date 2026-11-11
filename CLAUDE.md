@@ -26,6 +26,7 @@ Early prototype: Vite + Three.js (vanilla JS, no framework). No linter or tests 
 Course "Storytelling with Data" (FHV, WiSe 2026, Dr. Peter Hoffmann). Team of 2. Brief is in `swd-ws2026-formales.pdf` (German). The task is a concept plus a mock-up/prototype for an **immersive, interactive visualization** of one dataset. This project uses Dataset 1, the space missions data. Only a subset of the data is required.
 
 Deliverables:
+- Concepts live in `concepts/` (see `concepts/README.md`): `v1_2026-10-07_submitted/` is the submitted concept, `v2_2026-11-11_game-mode/` ("Orbit of History", adds a phone game mode) is the current plan.
 - **Written concept, due 2026-10-07 23:59** (ILIAS upload), about 3–5 pages plus formal pages. It covers the dataset and its preparation, the chosen visualization metaphor, and the planned interactions (sketched mock-up).
 - **Video presentation, due 2026-11-29**, about 10 min (mock-up description and demo) plus 2 min reflecting on the 07.10 plan.
 

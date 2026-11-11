@@ -1,8 +1,13 @@
-# Space Launches 1957–2024
+# Orbit of History: Space Launches 1957–2024
 
 Immersive, interactive 3D visualization of the [Space Missions and 7500 Launches](https://www.kaggle.com/datasets/sergionefedov/space-missions-and-7500-launches-1957-2024) dataset, built for the *Storytelling with Data* course (FHV, WiSe 2026).
 
-Launches are shown on a globe above their launch sites and can be explored over time, filtered by country and success, and inspected per site.
+All 7,500 launches fly as rockets from their launch sites on a globe into orbit. The app has two modes:
+
+- **Game:** connect a phone, pick a country and guess in four eras how many rockets it launched by tapping (1 tap = 10 launches). Then the real launches play out and you see how close you were.
+- **Explore:** timeline playback, filters (country, outcome, orbit, mission type, era), detail cards for sites and launches, a heatmap of launch activity and site clusters.
+
+The concepts are in `concepts/`, the implementation plan in `PLAN.md`.
 
 ## Getting started
 
@@ -13,22 +18,42 @@ npm install
 npm run dev
 ```
 
-Then open the URL Vite prints.
+Then open the URL Vite prints. The app starts on the game's start screen; choose "Just explore" to skip the game.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Prepares the data and starts the dev server |
+| `npm run dev` | Prepares the data and starts the dev server (also on the local network, for the phone) |
 | `npm run build` | Prepares the data and builds to `dist/` |
-| `npm run preview` | Serves the production build |
+| `npm run preview` | Serves the production build (no phone play, see below) |
 | `npm run prep-data` | Regenerates `public/data/launches.json` from the CSVs |
+| `npm test` | Runs the unit tests for the game rules |
+
+## Playing with a phone
+
+The phone talks to the laptop through the Vite dev server, so phone play only works with `npm run dev`. There is no separate backend.
+
+1. Put the laptop and the phone on the same network. University Wi-Fi often blocks traffic between devices, so a **phone hotspot** that the laptop joins is the safest choice.
+2. Allow the dev server's port through the laptop's firewall. On Ubuntu with ufw, run in a normal terminal (not through Claude Code's `!`, since sudo needs to ask for the password):
+
+   ```sh
+   sudo ufw allow 5173/tcp
+   ```
+
+   Close it again when you are done: `sudo ufw delete allow 5173/tcp`. If Vite picked another port (e.g. 5174 because 5173 was busy), use that one; the lobby shows the right command.
+3. Run `npm run dev`, click **Play with your phone** and scan the QR code. Or open the URL shown under the QR code and enter the 4-letter room code.
+
+Without a phone, the game also works on the laptop alone: pick a country with the mouse, press **Space** to launch, **Enter** to continue and **Esc** to go to explore mode. For testing, `phone.html?room=CODE` can also be opened in a second browser window on the laptop.
 
 ## Project layout
 
-- `Space_Missions_and_Launches_1957_to_2024/` – raw CSV data
-- `scripts/prep-data.mjs` – converts the CSVs to compact JSON for the browser
-- `src/main.js` – Three.js scene, filtering and HUD logic
-- `index.html`, `src/style.css` – page and HUD
+- `Space_Missions_and_Launches_1957_to_2024/`: raw CSV data
+- `scripts/prep-data.mjs`: converts the CSVs to one compact JSON file (game targets, story figures, coastlines included)
+- `scripts/vite-relay.mjs`: Vite plugin that relays messages between big screen and phone
+- `src/main.js`: boot and render loop; `src/scene/*`: globe, launch points, rockets, sites, heatmap
+- `src/explore/*`: explore mode (timeline, filters, detail cards); `src/game/*`: game mode and rules
+- `src/phone/*`, `phone.html`: phone controller
+- `index.html`, `src/style.css`: big-screen page and HUD
 
 ## Data notes
 
-The dataset looks partly synthetic (e.g. implausible rocket and mission combinations), so findings describe what the dataset says, not verified space history. Launch cost is missing for about 64% of launches.
+The dataset looks partly synthetic (e.g. implausible rocket and mission combinations), so findings describe what the dataset says, not verified space history. Launch cost is missing for about 64% of launches and is not used.

@@ -33,7 +33,7 @@ Then open the URL Vite prints. The app starts on the game's start screen; choose
 The phone talks to the laptop through the Vite dev server, so phone play only works with `npm run dev`. There is no separate backend.
 
 1. Put the laptop and the phone on the same network. University Wi-Fi often blocks traffic between devices, so a **phone hotspot** that the laptop joins is the safest choice.
-2. Allow the dev server's port through the laptop's firewall. On Ubuntu with ufw, run in a normal terminal (not through Claude Code's `!`, since sudo needs to ask for the password):
+2. Allow the dev server's port through the laptop's firewall. On Ubuntu with ufw:
 
    ```sh
    sudo ufw allow 5173/tcp

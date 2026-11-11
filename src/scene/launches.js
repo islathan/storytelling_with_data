@@ -1,72 +1,88 @@
-// One point per launch (PLAN.md §2: moved unchanged from main.js; §3 replaces the
-// random-height columns with orbit shells and bloc colors).
+// All 7,500 launches as points resting in their orbit shells (PLAN.md §3).
+// Successful launches sit in their shell in bloc color; failures leave a small red
+// mark on the ground near the site; TLI/interplanetary launches have left the scene.
+// Time and filters are uniforms, so scrubbing and filtering never touch per-launch JS.
 import * as THREE from 'three';
-import { R, latLonToVec3 } from './globe.js';
-
-const palette = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x69db7c, 0xda77f2, 0xffa94d, 0x3bc9db, 0xced4da];
-const countryColor = (i) => new THREE.Color(palette[i % palette.length]);
+import { BLOC_COLORS, FAIL_COLOR } from '../lib/colors.js';
 
 export function createLaunchPoints(data, renderer) {
-  const { sites, launches: L, maxYear } = data;
-
-  // Each point sits above its launch site at a random height,
-  // so dense sites read as a column instead of a single dot.
-  const pos = new Float32Array(L.n * 3);
-  const col = new Float32Array(L.n * 3);
-  const year = new Float32Array(L.n);
-  const country = new Float32Array(L.n);
-  const failed = new Float32Array(L.n);
-  for (let i = 0; i < L.n; i++) {
-    const s = sites[L.site[i]];
-    latLonToVec3(s.lat, s.lon, R * (1.005 + Math.random() * 0.08)).toArray(pos, i * 3);
-    countryColor(L.country[i]).toArray(col, i * 3);
-    year[i] = L.year[i];
-    country[i] = L.country[i];
-    failed[i] = L.success[i] ? 0 : 1;
-  }
+  const { launches: L } = data;
+  const color = new Float32Array(L.n * 3);
+  const attr = (fn) => Float32Array.from({ length: L.n }, (_, i) => fn(i));
+  const blocColors = BLOC_COLORS.map((c) => new THREE.Color(c));
+  const fail = new THREE.Color(FAIL_COLOR);
+  for (let i = 0; i < L.n; i++) (L.success[i] ? blocColors[L.bloc[i]] : fail).toArray(color, i * 3);
 
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('aYear', new THREE.BufferAttribute(year, 1));
-  geo.setAttribute('aCountry', new THREE.BufferAttribute(country, 1));
-  geo.setAttribute('aFailed', new THREE.BufferAttribute(failed, 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(data.rest, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  geo.setAttribute('aT', new THREE.BufferAttribute(attr((i) => data.tY[i]), 1));
+  geo.setAttribute('aBloc', new THREE.BufferAttribute(attr((i) => L.bloc[i]), 1));
+  geo.setAttribute('aOrbit', new THREE.BufferAttribute(attr((i) => L.orbit[i]), 1));
+  geo.setAttribute('aMission', new THREE.BufferAttribute(attr((i) => L.mission_type[i]), 1));
+  geo.setAttribute('aEra', new THREE.BufferAttribute(attr((i) => L.rocket_era[i]), 1));
+  geo.setAttribute('aFailed', new THREE.BufferAttribute(attr((i) => 1 - L.success[i]), 1));
+  geo.setAttribute('aEscape', new THREE.BufferAttribute(attr((i) => (L.success[i] && data.orbitEscape[L.orbit[i]] ? 1 : 0)), 1));
 
-  // Filtering happens in the shader, so scrubbing the timeline never touches JS per launch.
   const uniforms = {
-    uYear: { value: maxYear },
-    uCountry: { value: -1 },
-    uFailedOnly: { value: 0 },
-    uSize: { value: 6 * renderer.getPixelRatio() },
+    uTimeY: { value: data.maxYear + 1 },
+    uTravel: { value: 0 }, // years between launch and arrival in the shell (matches rocket flight time)
+    uBlocMask: { value: 0 },
+    uOrbitMask: { value: 0 },
+    uMissionMask: { value: 0 },
+    uEraMask: { value: 0 },
+    uOutcome: { value: 0 },
+    uSize: { value: 5 * renderer.getPixelRatio() },
+    uDim: { value: 1 }, // global brightness, the game dims the sky during reveals
   };
+
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexColors: true,
+    // Compiled as GLSL ES 3.00 by three r170 (WebGLProgram.js), so int bit ops work.
     vertexShader: /* glsl */ `
-      attribute float aYear; attribute float aCountry; attribute float aFailed;
-      uniform float uYear; uniform float uCountry; uniform float uFailedOnly; uniform float uSize;
-      varying vec3 vColor; varying float vVisible;
+      attribute float aT, aBloc, aOrbit, aMission, aEra, aFailed, aEscape;
+      uniform float uTimeY, uTravel, uSize;
+      uniform int uBlocMask, uOrbitMask, uMissionMask, uEraMask, uOutcome;
+      varying vec3 vColor; varying float vFresh;
+      bool bit(int mask, float i) { return ((mask >> int(i + 0.5)) & 1) == 1; }
       void main() {
+        float age = uTimeY - (aT + (aFailed > 0.5 ? 0.5 : 1.0) * uTravel);
+        bool ok = age >= 0.0 && aEscape < 0.5
+          && bit(uBlocMask, aBloc) && bit(uOrbitMask, aOrbit) && bit(uMissionMask, aMission) && bit(uEraMask, aEra)
+          && (uOutcome == 0 || (uOutcome == 1 && aFailed < 0.5) || (uOutcome == 2 && aFailed > 0.5));
         vColor = color;
-        vVisible = step(aYear, uYear)
-          * (uCountry < 0.0 ? 1.0 : step(abs(aCountry - uCountry), 0.5))
-          * (uFailedOnly > 0.5 ? aFailed : 1.0);
+        vFresh = ok ? exp(-age * 4.0) : 0.0; // newly arrived points flare up briefly
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = uSize * vVisible * (2.0 / -mv.z);
-        gl_Position = projectionMatrix * mv;
+        float size = uSize * (aFailed > 0.5 ? 0.7 : 1.0) * (1.0 + 1.5 * vFresh);
+        gl_PointSize = ok ? size * (2.0 / -mv.z) : 0.0;
+        gl_Position = ok ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vColor; varying float vVisible;
+      uniform float uDim;
+      varying vec3 vColor; varying float vFresh;
       void main() {
-        if (vVisible < 0.5) discard;
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        gl_FragColor = vec4(vColor, 0.8 * (1.0 - d * 1.5));
+        vec3 c = mix(vColor, vec3(1.0), vFresh * 0.6);
+        gl_FragColor = vec4(c, uDim * 0.85 * (1.0 - d * 1.6));
       }`,
   }));
+  points.frustumCulled = false;
 
-  return { points, uniforms };
+  return {
+    points,
+    uniforms,
+    /** Copies a filter object (src/data.js createFilter) into the shader uniforms. */
+    setFilter(f) {
+      uniforms.uBlocMask.value = f.blocMask;
+      uniforms.uOrbitMask.value = f.orbitMask;
+      uniforms.uMissionMask.value = f.missionMask;
+      uniforms.uEraMask.value = f.eraMask;
+      uniforms.uOutcome.value = f.outcome;
+    },
+  };
 }

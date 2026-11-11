@@ -1,60 +1,266 @@
-// Explore HUD: year slider, play button, country and failures-only filters, stats line.
-// PLAN.md §2: moved unchanged from main.js; §4 replaces it with the full timeline and filters.
+// Explore mode (PLAN.md §4): timeline with chapter bands and per-bloc sparkline,
+// filters (bloc, outcome, orbit, mission type, era), stats line, detail cards for
+// sites and launches, camera flights, shell/label toggles and the data notice.
+import * as THREE from 'three';
+import { createFilter, passesFilter } from '../data.js';
+import { R } from '../scene/globe.js';
+import { BLOC_COLORS } from '../lib/colors.js';
+import { siteCard, launchCard } from './cards.js';
+
 const $ = (id) => document.getElementById(id);
+const fmt = (n) => n.toLocaleString('en-US');
 
-export function createExplore({ data, uniforms }) {
-  const { cats, launches: L, minYear, maxYear } = data;
+export function createExplore({ data, view, launches, playback, sites, shells, onCard = () => {} }) {
+  const { cats, launches: L } = data;
+  const filter = createFilter(data);
+  let active = true;
+  let card = null; // { type: 'site' | 'launch', index }
 
-  $('range').textContent = `${minYear}–${maxYear}`;
-  $('year').min = minYear;
-  $('year').max = maxYear;
-  cats.country.forEach((c, i) => $('country').add(new Option(c, i)));
+  $('range').textContent = `Spaceflight ${data.minYear}–${data.maxYear}`;
 
+  // --- filters -------------------------------------------------------------
+  const chipGroups = [];
+  function chips(container, labels, key, colors) {
+    const el = $(container);
+    const buttons = labels.map((label, i) => {
+      const b = document.createElement('button');
+      b.innerHTML = colors ? `<i style="background:${colors[i]}"></i>` : '';
+      b.append(label);
+      b.classList.add('on');
+      b.title = 'Click to toggle, double-click to show only this';
+      b.addEventListener('click', () => { filter[key] ^= 1 << i; sync(); });
+      b.addEventListener('dblclick', () => { filter[key] = 1 << i; sync(); });
+      el.append(b);
+      return b;
+    });
+    const sync = () => {
+      buttons.forEach((b, i) => b.classList.toggle('on', ((filter[key] >> i) & 1) === 1));
+      applyFilter();
+    };
+    chipGroups.push(() => buttons.forEach((b, i) => b.classList.toggle('on', ((filter[key] >> i) & 1) === 1)));
+  }
+  chips('f-bloc', cats.bloc, 'blocMask', BLOC_COLORS);
+  chips('f-orbit', cats.orbit, 'orbitMask');
+  chips('f-era', cats.rocket_era, 'eraMask');
+
+  const missionBoxes = cats.mission_type.map((m, i) => {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = true;
+    box.addEventListener('change', () => { filter.missionMask ^= 1 << i; applyFilter(); });
+    label.append(box, m);
+    $('f-mission-list').append(label);
+    return box;
+  });
+  document.querySelectorAll('.mission-actions button').forEach((b) => b.addEventListener('click', () => {
+    filter.missionMask = b.dataset.all === '1' ? (1 << cats.mission_type.length) - 1 : 0;
+    applyFilter();
+  }));
+
+  const outcomeButtons = [...$('f-outcome').querySelectorAll('button')];
+  outcomeButtons.forEach((b) => b.addEventListener('click', () => { filter.outcome = +b.dataset.v; applyFilter(); }));
+
+  $('reset').addEventListener('click', () => { Object.assign(filter, createFilter(data)); applyFilter(); });
+
+  function applyFilter() {
+    chipGroups.forEach((fn) => fn());
+    missionBoxes.forEach((box, i) => (box.checked = ((filter.missionMask >> i) & 1) === 1));
+    const on = missionBoxes.filter((b) => b.checked).length;
+    $('f-mission-count').textContent = on === missionBoxes.length ? '(all)' : `(${on}/${missionBoxes.length})`;
+    outcomeButtons.forEach((b) => b.classList.toggle('on', +b.dataset.v === filter.outcome));
+    launches.setFilter(filter);
+    updateStats();
+    renderCard();
+  }
+
+  // --- stats line ----------------------------------------------------------
+  let lastStats = 0;
   function updateStats() {
-    const y = uniforms.uYear.value;
-    const c = uniforms.uCountry.value;
     let n = 0, ok = 0;
     for (let i = 0; i < L.n; i++) {
-      if (L.year[i] > y || (c >= 0 && L.country[i] !== c)) continue;
+      if (data.tY[i] > playback.timeY || !passesFilter(data, filter, i)) continue;
       n++;
       ok += L.success[i];
     }
-    $('stats').textContent = `${n} launches · ${n ? Math.round((100 * ok) / n) : 0}% successful`;
+    $('stats').textContent = `${fmt(n)} launches · ${n ? Math.round((100 * ok) / n) : 0}% successful · according to the dataset`;
   }
 
-  function setYear(y) {
-    uniforms.uYear.value = y;
-    $('year').value = y;
+  // --- timeline ------------------------------------------------------------
+  const time = $('time');
+  time.min = playback.start;
+  time.max = playback.end;
+  let dragging = false;
+  time.addEventListener('pointerdown', () => (dragging = true));
+  addEventListener('pointerup', () => (dragging = false));
+  time.addEventListener('input', () => playback.seek(+time.value));
+
+  (function drawSparkline() {
+    const svg = $('spark');
+    const W = data.years.length, H = 40;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const max = Math.max(...data.yearly.map((row) => row.reduce((a, b) => a + b, 0)));
+    let out = '';
+    data.levels.forEach((lv, li) => {
+      const x = lv.from - data.minYear;
+      const w = lv.to - lv.from + 1;
+      out += `<rect class="band" x="${x}" y="0" width="${w}" height="${H}" fill-opacity="${li % 2 ? 0.0 : 0.05}"><title>${lv.title} (${lv.from}–${lv.to}): ${data.levelInsights[li]}</title></rect>`;
+    });
+    data.yearly.forEach((row, yi) => {
+      let y = H;
+      row.forEach((c, b) => {
+        if (!c) return;
+        const h = (c / max) * (H - 12);
+        y -= h;
+        out += `<rect x="${yi + 0.1}" y="${y.toFixed(2)}" width="0.8" height="${h.toFixed(2)}" fill="${BLOC_COLORS[b]}" fill-opacity="0.75"/>`;
+      });
+    });
+    svg.innerHTML = out;
+    // Chapter titles as HTML so the stretched SVG does not distort the text.
+    for (const lv of data.levels) {
+      const span = document.createElement('span');
+      span.className = 'chapter';
+      span.textContent = lv.title;
+      span.style.left = `${((lv.from - data.minYear) / W) * 100}%`;
+      $('track').append(span);
+    }
+  })();
+
+  $('play').addEventListener('click', () => playback.play(!playback.playing));
+  const speedButtons = [...$('speed').querySelectorAll('button')];
+  speedButtons.forEach((b) => b.addEventListener('click', () => {
+    playback.setSpeed(+b.dataset.v);
+    speedButtons.forEach((x) => x.classList.toggle('on', x === b));
+  }));
+  addEventListener('keydown', (e) => {
+    if (!active || e.code !== 'Space' || e.target.closest('input, button, select, textarea')) return;
+    e.preventDefault();
+    playback.play(!playback.playing);
+  });
+
+  let lastYear = null;
+  playback.onChange(() => {
+    const y = Math.floor(playback.timeY);
     $('year-out').textContent = y;
-    updateStats();
+    if (!dragging) time.value = playback.timeY;
+    $('play').textContent = playback.playing ? '⏸' : '▶';
+    document.body.classList.toggle('playing', playback.playing);
+    const now = performance.now();
+    if (now - lastStats > 120 || !playback.playing) { lastStats = now; updateStats(); }
+    if (y !== lastYear) { lastYear = y; if (card?.type === 'site') renderCard(); }
+  });
+
+  // --- detail cards ---------------------------------------------------------
+  function renderCard() {
+    if (!card) { $('card').hidden = true; return; }
+    const c = card.type === 'site'
+      ? siteCard(data, card.index, { timeY: playback.timeY, filter })
+      : launchCard(data, card.index);
+    $('card-sub').textContent = c.subtitle;
+    $('card-title').textContent = c.title;
+    $('card-body').innerHTML = c.html;
+    $('card').hidden = false;
+    return c;
+  }
+  function openCard(type, index) {
+    card = { type, index };
+    const c = renderCard();
+    onCard({ title: c.title, subtitle: c.subtitle, rows: c.rows });
+  }
+  $('card-close').addEventListener('click', () => { card = null; renderCard(); });
+
+  // Nearest visible launch point within 10 px of the click, not hidden behind the globe.
+  const v = new THREE.Vector3();
+  const globe = new THREE.Sphere(new THREE.Vector3(), R * 0.999);
+  const ray = new THREE.Ray();
+  function pickLaunch(x, y) {
+    const { camera } = view;
+    const travel = launches.uniforms.uTravel.value;
+    let best = -1, bestD = 100; // px²
+    for (let i = 0; i < L.n; i++) {
+      const travelI = L.success[i] ? travel : travel / 2;
+      if (data.tY[i] + travelI > playback.timeY) continue;
+      if (L.success[i] && data.orbitEscape[L.orbit[i]]) continue;
+      if (!passesFilter(data, filter, i)) continue;
+      v.fromArray(data.rest, i * 3).project(camera);
+      if (v.z > 1) continue;
+      const dx = ((v.x + 1) / 2) * innerWidth - x;
+      const dy = ((1 - v.y) / 2) * innerHeight - y;
+      const d = dx * dx + dy * dy;
+      if (d >= bestD) continue;
+      // occlusion: does the globe sit between the camera and the point?
+      const p = new THREE.Vector3().fromArray(data.rest, i * 3);
+      ray.set(camera.position, p.clone().sub(camera.position).normalize());
+      const hit = ray.intersectSphere(globe, new THREE.Vector3());
+      if (hit && hit.distanceTo(camera.position) < p.distanceTo(camera.position) - 0.005) continue;
+      best = i;
+      bestD = d;
+    }
+    return best;
   }
 
-  $('year').addEventListener('input', (e) => setYear(+e.target.value));
-  $('country').addEventListener('change', (e) => {
-    uniforms.uCountry.value = e.target.value === '' ? -1 : +e.target.value;
-    updateStats();
+  let down = null;
+  view.renderer.domElement.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+  view.renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!active || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const si = sites.pick(e.clientX, e.clientY, view.camera);
+    if (si >= 0) {
+      view.flyTo(sites.meshes[si].position, { distance: 2.2 });
+      openCard('site', si);
+      return;
+    }
+    const li = pickLaunch(e.clientX, e.clientY);
+    if (li >= 0) openCard('launch', li);
   });
-  $('failed').addEventListener('change', (e) => (uniforms.uFailedOnly.value = e.target.checked ? 1 : 0));
 
-  let playing = false;
-  let last = 0;
-  const setPlaying = (p) => { playing = p; $('play').textContent = p ? '⏸' : '▶'; };
-  $('play').addEventListener('click', () => {
-    setPlaying(!playing);
-    if (playing && uniforms.uYear.value >= maxYear) setYear(minYear);
+  // Hover tooltip on sites.
+  const tip = $('tooltip');
+  view.renderer.domElement.addEventListener('pointermove', (e) => {
+    const si = active ? sites.pick(e.clientX, e.clientY, view.camera) : -1;
+    view.renderer.domElement.style.cursor = si >= 0 ? 'pointer' : '';
+    if (si < 0) return void (tip.hidden = true);
+    let n = 0, ok = 0;
+    for (let i = 0; i < L.n; i++) {
+      if (L.site[i] !== si || data.tY[i] > playback.timeY || !passesFilter(data, filter, i)) continue;
+      n++;
+      ok += L.success[i];
+    }
+    const s = data.sites[si];
+    tip.hidden = false;
+    tip.style.left = `${e.clientX + 14}px`;
+    tip.style.top = `${e.clientY + 14}px`;
+    tip.textContent = `${s.name} (${s.country}) · ${fmt(n)} launches until ${Math.floor(playback.timeY)}` +
+      (n ? ` · ${Math.round((100 * ok) / n)}% successful` : '');
   });
+  view.renderer.domElement.addEventListener('pointerleave', () => (tip.hidden = true));
 
-  setYear(maxYear);
+  // --- toggles and data notice ----------------------------------------------
+  function toggle(id, fn) {
+    const b = $(id);
+    b.addEventListener('click', () => {
+      const on = !b.classList.contains('on');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+      fn(on);
+    });
+  }
+  toggle('t-shells', (on) => (shells.visible = on));
+  toggle('t-labels', (on) => sites.setLabelsVisible(on));
+
+  $('info').addEventListener('click', () => $('notice').showModal());
+  let seen = false;
+  try { seen = localStorage.getItem('swd-notice-seen') === '1'; } catch { /* storage blocked */ }
+  if (!seen) {
+    $('notice').showModal();
+    try { localStorage.setItem('swd-notice-seen', '1'); } catch { /* storage blocked */ }
+  }
+
+  applyFilter();
+  playback.seek(playback.end);
 
   return {
-    getYear: () => uniforms.uYear.value,
-    /** Called every frame with the animation-loop timestamp (ms). */
-    update(t) {
-      if (!playing || t - last <= 150) return;
-      last = t;
-      const y = uniforms.uYear.value + 1;
-      if (y > maxYear) setPlaying(false);
-      else setYear(y);
-    },
+    filter,
+    getFilter: () => filter,
+    setActive(a) { active = a; },
   };
 }

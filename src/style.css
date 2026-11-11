@@ -1,8 +1,89 @@
-html, body { margin: 0; height: 100%; background: #05070d; color: #dfe6f3; font: 14px system-ui, sans-serif; overflow: hidden; }
+:root {
+  --bg: #05070d;
+  --panel: rgba(10, 14, 24, 0.82);
+  --line: #22304a;
+  --text: #dfe6f3;
+  --muted: #8a9bbd;
+  --accent: #4dabf7;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+button { font: inherit; color: inherit; background: #131c2e; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: #3a5078; }
+button.on { background: #1d3a5f; border-color: var(--accent); }
+button.icon { width: 26px; height: 26px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; }
+button.icon.big { width: 36px; height: 36px; font-size: 15px; }
+h1, h2, h3, h4 { margin: 0; }
+
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#hud { position: fixed; top: 16px; left: 16px; padding: 12px 16px; background: rgba(10, 14, 24, .75); border: 1px solid #22304a; border-radius: 8px; display: grid; gap: 8px; max-width: calc(100vw - 32px); }
-#hud h1 { margin: 0; font-size: 16px; }
-#controls { display: flex; gap: 8px; align-items: center; }
-#year { flex: 1; min-width: 160px; }
-#stats { color: #93a4c4; font-variant-numeric: tabular-nums; }
-#tooltip { position: fixed; pointer-events: none; padding: 6px 8px; background: #101828; border: 1px solid #2c3e5f; border-radius: 6px; font-size: 12px; }
+#labels { position: fixed; inset: 0; pointer-events: none; }
+.shell-label { color: #91a7ff; opacity: 0.55; font-size: 10px; letter-spacing: 0.04em; }
+.site-label { color: #fff; opacity: 0.8; font-size: 10px; padding-left: 10px; white-space: nowrap; text-shadow: 0 0 3px #000; }
+
+.panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(6px); transition: opacity 0.3s; }
+body.playing .panel:not(:hover) { opacity: 0.55; }
+
+/* filter panel */
+#panel { top: 16px; left: 16px; width: 280px; max-height: calc(100vh - 140px); overflow-y: auto; padding: 12px 14px; display: grid; gap: 10px; }
+#panel header { display: flex; justify-content: space-between; align-items: center; }
+#panel h1 { font-size: 16px; }
+#panel h1 small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+#panel h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin-bottom: 5px; display: inline; }
+#panel section > h3 { display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips button { font-size: 12px; padding: 2px 7px; opacity: 0.45; }
+.chips button.on { opacity: 1; background: #131c2e; }
+.chips button i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg.small button { font-size: 11px; padding: 2px 6px; }
+#f-mission summary { cursor: pointer; list-style: none; }
+#f-mission summary::before { content: '▸ '; color: var(--muted); }
+#f-mission[open] summary::before { content: '▾ '; }
+.mission-actions { margin: 6px 0; display: flex; gap: 4px; }
+#f-mission-list { display: grid; gap: 2px; font-size: 12px; }
+#f-mission-list label { display: flex; gap: 6px; align-items: center; }
+#panel footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+#stats { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+
+/* toggles */
+#toggles { position: fixed; top: 16px; right: 16px; display: flex; gap: 6px; }
+
+/* detail card */
+#card { top: 60px; right: 16px; width: 300px; max-height: calc(100vh - 170px); overflow-y: auto; padding: 14px; }
+#card-close { position: absolute; top: 10px; right: 10px; }
+.eyebrow { margin: 0; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+#card h2 { font-size: 16px; margin: 2px 30px 10px 0; }
+#card h4 { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 12px 0 5px; }
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+#card dt { color: var(--muted); }
+#card dd { margin: 0; }
+#card .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 5px 0 0; font-size: 11px; color: var(--muted); }
+#card .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+#card .axis { fill: var(--muted); font-size: 9px; }
+#card .source, .muted { color: var(--muted); font-size: 11px; margin: 10px 0 0; }
+.badge { display: inline-block; margin: 0 0 10px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--c); color: var(--c); font-size: 11px; }
+
+/* timeline */
+#timeline { left: 16px; right: 16px; bottom: 16px; height: 64px; padding: 0 14px; display: flex; align-items: center; gap: 12px; }
+#track { position: relative; flex: 1; height: 46px; }
+#spark { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#spark .band { fill: #fff; }
+#spark .band-label { fill: var(--muted); font-size: 10px; }
+#track .chapter { position: absolute; top: -2px; padding-left: 3px; color: var(--muted); font-size: 10px; pointer-events: none; white-space: nowrap; }
+#time { position: absolute; left: 0; right: 0; bottom: -4px; width: 100%; margin: 0; background: transparent; accent-color: var(--accent); }
+#year-out { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; width: 56px; text-align: right; }
+
+#tooltip { position: fixed; pointer-events: none; padding: 6px 8px; background: #101828; border: 1px solid #2c3e5f; border-radius: 6px; font-size: 12px; z-index: 5; }
+
+dialog { background: #0e1626; color: var(--text); border: 1px solid var(--line); border-radius: 12px; max-width: 420px; padding: 18px 20px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+dialog h2 { font-size: 17px; margin-bottom: 8px; }
+dialog form { text-align: right; margin-top: 12px; }
+
+@media (max-width: 760px) {
+  #panel { width: calc(100vw - 32px); max-height: 40vh; }
+  #card { left: 16px; right: 16px; width: auto; top: auto; bottom: 96px; max-height: 40vh; }
+  #toggles { top: auto; bottom: 96px; }
+}

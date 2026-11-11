@@ -19,10 +19,12 @@ Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementatio
 ## Code layout
 
 - `scripts/prep-data.mjs` turns the CSVs into one compact JSON file (schema in `PLAN.md` §1). Launches are sorted by time and stored column-wise; categorical columns are indices into `cats`; `site`/`rocket` are indices into `sites`/`rockets`; `bloc` merges USSR+Russia (7 blocs). It also precomputes game targets per bloc and level, story insights, yearly series and coastlines, and throws if the data or the concept's quoted figures stop matching.
-- `src/main.js` only boots: loads data (`src/data.js`), builds the scene from `src/scene/*` (camera/controls, globe with coastlines and atmosphere, launch points, site markers) and runs the render loop. Uses top-level `await`, which is why `vite.config.js` sets `build.target` to `es2022`.
-- Filtering is done in the point shader via uniforms (`src/scene/launches.js`), so the JS side only sets uniforms and recomputes the HUD stats (`src/explore/explore.js`).
+- `src/main.js` only boots: loads data (`src/data.js`), builds the scene from `src/scene/*` and runs the render loop. Uses top-level `await`, which is why `vite.config.js` sets `build.target` to `es2022`. `window.swd` exposes data, view, playback etc. for console debugging and Playwright checks.
+- `src/data.js` derives per-launch values on load: fractional year `tY`, resting position `rest` (shell point for successes, red ground mark near the site for failures), pad position `surface`, time-sorted `order`. It also holds `ORBIT_RADIUS` (not to scale) and `passesFilter`, which must stay in sync with the point shader.
+- `src/scene/launches.js`: all launch points; time, travel delay and filter bitmasks are uniforms (three r170 compiles ShaderMaterial as GLSL ES 3.00, so `int` bit ops work). `src/scene/rockets.js`: GPU ring buffer of 1,024 rockets with trails, motion computed in the vertex shader from the fire time. `src/explore/playback.js`: continuous time, fires rockets as time passes; shared with the game.
+- `src/explore/explore.js` + `cards.js`: filters, timeline with chapter bands, stats line, site/launch detail cards, click picking (sites by ray distance, launches by screen-space nearest point with globe occlusion).
 - `src/game/rules.js` holds the pure game rules (tolerance ±25% but at least ±2 taps, accuracy, empty-level skip), tested in `test/rules.test.mjs`. `prep-data.mjs` uses the same tolerance formula.
-- `index.html` and `src/style.css` hold the HUD (timeline, play button, filters).
+- `index.html` and `src/style.css` hold the HUD: filter panel, toggles, detail card, timeline, data notice dialog.
 
 ## Context: university assignment
 

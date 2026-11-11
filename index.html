@@ -3,25 +3,82 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Space Launches 1957–2024</title>
+    <title>Orbit of History</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="scene"></canvas>
-    <div id="hud">
-      <h1>Space Launches <span id="range"></span></h1>
-      <div id="controls">
-        <button id="play">▶</button>
-        <input id="year" type="range" min="1957" max="2024" value="2024" />
-        <output id="year-out">2024</output>
-      </div>
-      <label>Country
-        <select id="country"><option value="">All</option></select>
-      </label>
-      <label><input id="failed" type="checkbox" /> Failures only</label>
-      <div id="stats"></div>
+
+    <!-- Explore mode (PLAN.md §4) -->
+    <aside id="panel" class="panel">
+      <header>
+        <h1>Orbit of History <small id="range"></small></h1>
+        <button id="info" class="icon" title="About the data" aria-label="About the data">i</button>
+      </header>
+      <section>
+        <h3>Country / bloc</h3>
+        <div id="f-bloc" class="chips"></div>
+      </section>
+      <section>
+        <h3>Outcome</h3>
+        <div id="f-outcome" class="seg">
+          <button data-v="0" class="on">All</button><button data-v="1">Successful</button><button data-v="2">Failed</button>
+        </div>
+      </section>
+      <section>
+        <h3>Orbit</h3>
+        <div id="f-orbit" class="chips"></div>
+      </section>
+      <section>
+        <details id="f-mission">
+          <summary><h3>Mission type <span id="f-mission-count"></span></h3></summary>
+          <div class="mission-actions"><button data-all="1">All</button><button data-all="0">None</button></div>
+          <div id="f-mission-list"></div>
+        </details>
+      </section>
+      <section>
+        <h3>Rocket era</h3>
+        <div id="f-era" class="chips"></div>
+      </section>
+      <footer>
+        <div id="stats"></div>
+        <button id="reset">Reset filters</button>
+      </footer>
+    </aside>
+
+    <div id="toggles">
+      <button id="t-shells" class="on" aria-pressed="true">Orbit shells</button>
+      <button id="t-labels" class="on" aria-pressed="true">Labels</button>
     </div>
+
+    <aside id="card" class="panel" hidden>
+      <button id="card-close" class="icon" aria-label="Close">×</button>
+      <p id="card-sub" class="eyebrow"></p>
+      <h2 id="card-title"></h2>
+      <div id="card-body"></div>
+    </aside>
+
+    <footer id="timeline" class="panel">
+      <button id="play" class="icon big" aria-label="Play">▶</button>
+      <div id="track">
+        <svg id="spark" preserveAspectRatio="none"></svg>
+        <input id="time" type="range" step="any" aria-label="Year" />
+      </div>
+      <output id="year-out"></output>
+      <div id="speed" class="seg small">
+        <button data-v="0.5">½×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button>
+      </div>
+    </footer>
+
     <div id="tooltip" hidden></div>
+
+    <dialog id="notice">
+      <h2>About this data</h2>
+      <p>This dataset (Kaggle, "Space Missions and 7500 Launches 1957–2024") is partly synthetic, e.g. a crewed "Juno I" launch in 1988. The numbers describe <em>the dataset</em>, not verified space history.</p>
+      <p>Launch cost is missing for 64% of launches and is not used. Rocket altitudes are not to scale.</p>
+      <form method="dialog"><button>Got it</button></form>
+    </dialog>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -24,7 +24,6 @@ export function createView(canvas) {
   controls.maxDistance = 8;
 
   function resize() {
-    if (renderer.xr.isPresenting) return; // the headset owns the framebuffer size
     renderer.setSize(innerWidth, innerHeight, false);
     labels.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
@@ -52,7 +51,6 @@ export function createView(canvas) {
     get flying() { return flight !== null; },
     /** Call once per frame before rendering. */
     update() {
-      if (renderer.xr.isPresenting) return; // the headset drives the camera
       if (flight) {
         const t = Math.min(1, (performance.now() - flight.t0) / flight.ms);
         const e = ease(t);
@@ -67,7 +65,7 @@ export function createView(canvas) {
     },
     render() {
       renderer.render(scene, camera);
-      if (!renderer.xr.isPresenting) labels.render(scene, camera); // HTML labels can't show in VR
+      labels.render(scene, camera);
     },
   };
 }

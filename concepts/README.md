@@ -25,7 +25,7 @@ A checklist for the 2-minute reflection, comparing `v1_2026-10-07_submitted/` wi
 | Earth with texture | Coastlines (world-atlas) and an atmosphere rim, no texture | changed |
 | Launches as columns of light above the site (height = year) | Rockets fly into orbit shells (height = orbit type); failures explode and leave a red mark | changed (from v2) |
 | Guided story mode in 4 chapters with text overlays and camera flights | The same 4 chapters as a 10-round Higher/Lower quiz with camera flights and insight cards; chapter bands on the explore timeline | changed |
-| Spatial navigation: orbit camera, camera flights, WebXR walk-around/grab | Orbit camera, camera flights; WebXR with grab-to-rotate, time scrubbing, site cards. Shown via emulator, no headset | kept |
+| Spatial navigation: orbit camera, camera flights, WebXR walk-around/grab | Orbit camera and camera flights. **WebXR dropped**: it was built (grab-to-rotate, time scrubbing, site cards, tested in an emulator) but removed again; without a headset it could only be shown in an emulator | changed |
 | Filters: country, failures, orbit, mission type, crewed, era | Country, outcome, orbit, mission type, era. **Crewed/uncrewed filter not built** | mostly kept |
 | Detail panel for sites and single launches | Site and launch cards, also mirrored on the phone | kept |
 | Heatmap and clusters | Heatmap (5-year window) and site clusters when zoomed out | kept |

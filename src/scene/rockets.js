@@ -39,7 +39,6 @@ export function createRockets(renderer) {
     uNow: { value: 0 },
     uSize: { value: 7 * renderer.getPixelRatio() },
     uFail: { value: new THREE.Color(FAIL_COLOR) },
-    uPointScale: { value: 1 }, // world scale (WebXR)
   };
 
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
@@ -50,7 +49,7 @@ export function createRockets(renderer) {
     vertexShader: /* glsl */ `
       #define TRAIL ${TRAIL}.0
       attribute vec3 aFrom, aTo, aColor; attribute float aStart, aK; attribute vec4 aParams;
-      uniform float uNow, uSize, uPointScale; uniform vec3 uFail;
+      uniform float uNow, uSize; uniform vec3 uFail;
       varying vec3 vColor; varying float vAlpha;
       vec3 bezier(float t) {
         vec3 c = normalize(aFrom) * max(length(aTo), 1.05);
@@ -80,7 +79,7 @@ export function createRockets(renderer) {
         }
         if (length(aTo) > 2.5) vAlpha *= 1.0 - smoothstep(0.6, 1.0, tk); // escapes fade out
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = vAlpha > 0.0 ? size * uPointScale * (2.0 / -mv.z) : 0.0;
+        gl_PointSize = vAlpha > 0.0 ? size * (2.0 / -mv.z) : 0.0;
         gl_Position = vAlpha > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `

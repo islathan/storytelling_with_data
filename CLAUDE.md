@@ -4,20 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (M1–M6 done: data, explore, phone link, sound, Higher/Lower quiz, WebXR; M7 = docs and video, due 2026-11-29). No linter; unit tests only for the pure quiz rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). No Blender models are used: rockets are GPU points, the Earth is coastlines from world-atlas.
+Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (M1–M5 done: data, explore, phone link, sound, Higher/Lower quiz; a WebXR mode was built and removed again; M7 = docs and video, due 2026-11-29). No linter; unit tests only for the pure quiz rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). No Blender models are used: rockets are GPU points, the Earth is coastlines from world-atlas.
 
 ## Commands
 
 - `npm install`
 - `npm run dev`: runs `prep-data`, then starts the Vite dev server on the LAN. Required for phone play: the phone opens `/phone.html?room=CODE` (QR on the start screen). On networks that block device-to-device traffic (university Wi-Fi), use a laptop or phone hotspot.
 - `npm run build`: runs `prep-data`, then builds to `dist/`
-- `npm run preview`: serves the build; phone play and `?xr-emulator` only work under `npm run dev`
+- `npm run preview`: serves the build; phone play only works under `npm run dev`
 - `npm run prep-data`: regenerates `public/data/launches.json` from the CSVs
 - `npm test`: runs `node --test` on `test/**/*.test.mjs`
 
 `public/data/` is generated and gitignored. If the app 404s on `/data/launches.json`, run `prep-data`.
 
-UI changes were checked with Playwright (headless Chromium with SwiftShader WebGL, a second page as the phone, iwer for VR), driven from outside the repo; there are no committed UI tests. `window.swd` gives such scripts access to the app's objects.
+UI changes were checked with Playwright (headless Chromium with SwiftShader WebGL, a second page as the phone), driven from outside the repo; there are no committed UI tests. `window.swd` gives such scripts access to the app's objects.
 
 ## Code layout
 
@@ -30,7 +30,6 @@ UI changes were checked with Playwright (headless Chromium with SwiftShader WebG
 - Phone link: `scripts/vite-relay.mjs` is a Vite plugin that relays `swd:*` custom events between the screen and phones over Vite's own WebSocket (rooms with 4-letter codes, 2 s pings, 6 s timeout) and serves `/__swd/info` (LAN URLs for the QR). `src/net/link.js` wraps `import.meta.hot` on both pages and is a stub in production builds. No separate backend.
 - `src/game/game.js`: Higher/Lower quiz state machine (START → LOBBY → QUESTION → REVEAL → RESULT → … → SUMMARY → FINALE → explore), driven by phone messages or ↑/↓, ←/→, Enter, Esc on the big screen. The HL reveal replays only the hidden card's launches (`match`) while its counter climbs against the known value; year rounds scrub the timeline and draw an SVG chart. Every round flies the camera to its precomputed `focus` (launch-weighted center of the round's sites; zooms out when the launches are spread) and names the busiest site in a caption, because e.g. Europe's launches leave from Kourou in French Guiana. `grid.js` renders the 7×4 space-race grid in the finale. `phone.html` + `src/phone/*` is the controller; it only renders the screen's `state` messages.
 - `src/scene/heatmap.js`: surface heat from per-site launch counts in a 5-year window (Gaussian per site in the fragment shader); `src/scene/sites.js` merges sites within 3° into clusters when the camera is farther than 3.0. Both get their counts from the single pass in `explore.js` `updateStats()`. `src/audio.js`: synthesized WebAudio effects hooked to `rockets.onFire` and game events; M mutes.
-- `src/scene/xr.js`: WebXR. All visualization objects live in a `world` group (main.js) that VR shrinks (scale 0.25) and places at 1.25 m height; `uPointScale` in the launch/rocket shaders keeps point sizes right. Controllers are drawn as simple rays (no downloaded models), panels are CanvasTextures. `?xr-emulator` under `npm run dev` installs iwer (dev dependency, dynamically imported only in dev, so it stays out of the build).
 - Modes: the app opens on the game start screen; `body.mode-game` / `body.mode-explore` switch which HUD is visible. `explore.enter()` / `leave()` restore explore filters and pause playback.
 - `index.html` and `src/style.css` hold the HUD: filter panel, toggles, detail card, timeline, data notice dialog, and the game's start screen, QR lobby (with a firewall hint), question cards, progress strip and result card.
 
@@ -71,4 +70,4 @@ Caveats to keep in mind when telling stories:
 
 - Launch sites have real lat/lon, so the globe with sites as anchors is the spatial base. Time (1957–2024, via `year`) is the animation and filter axis.
 - Keep the data layer separate from rendering. Extend `prep-data.mjs` when a view needs new fields.
-- Everything runs locally: no CDN fetches at runtime (e.g. WebXR controllers are drawn, not loaded via XRControllerModelFactory). Phone play goes through the Vite dev server, not a separate backend.
+- Everything runs locally: no CDN fetches at runtime. Phone play goes through the Vite dev server, not a separate backend.

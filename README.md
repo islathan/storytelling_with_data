@@ -2,11 +2,10 @@
 
 Immersive, interactive 3D visualization of the [Space Missions and 7500 Launches](https://www.kaggle.com/datasets/sergionefedov/space-missions-and-7500-launches-1957-2024) dataset, built for the *Storytelling with Data* course (FHV, WiSe 2026).
 
-All 7,500 launches fly as rockets from their launch sites on a globe into orbit shells (LEO low, GEO high, not to scale); failures explode and leave a red mark near the site. The app has three ways in:
+All 7,500 launches fly as rockets from their launch sites on a globe into orbit shells (LEO low, GEO high, not to scale); failures explode and leave a red mark near the site. The app has two modes:
 
 - **Game:** a Higher/Lower quiz in 10 rounds through the four chapters of spaceflight history (The Race, Cold War Routine, The Slump, The New Boom). Each round shows a known card ("USA, 1957–1969: 318 launches") and a hidden one; you answer Higher or Lower on your phone (or pick a year in two rounds). The camera flies to the launch sites the round is about, and the globe replays the hidden card's launches while its counter climbs. Score and streak, a summary, and a finale that asks "How much should you trust this dataset?".
 - **Explore:** timeline playback with chapter bands, filters (country, outcome, orbit, mission type, era), detail cards for sites and single launches, a heatmap of launch activity and site clusters when zoomed out.
-- **VR:** the explore globe in a WebXR headset (or an emulator).
 
 The concepts are in `concepts/`, the implementation plan in `PLAN.md`.
 
@@ -50,27 +49,16 @@ Without a phone, the game also works on the laptop alone: click **Start on this 
 - **Drag / scroll** to rotate and zoom the globe. Zoomed out, nearby sites (e.g. the Florida pads) merge into clusters; click one to zoom in.
 - **Click a launch site** to fly there and open its card (launches, success rate, top rockets, orbits, launches per year). **Click a launch point** for that launch's details.
 - **Timeline** at the bottom: drag, or **Space** / ▶ to play, with ½× to 4× speed.
-- Top right: **Orbit shells**, **Labels**, **Heatmap** (launches per site in the last 5 years), **Finale** (jump to the end of the story), **Play the game**, **Enter VR**.
+- Top right: **Orbit shells**, **Labels**, **Heatmap** (launches per site in the last 5 years), **Finale** (jump to the end of the story), **Play the game**.
 - **♪** button or **M** mutes the sound. The **i** button shows the note about the data.
 - If a phone is connected, the cards you open also appear on the phone.
-
-## VR (WebXR)
-
-In explore mode, **Enter VR** shows the globe in a headset, about 50 cm across at chest height. Controllers: **grip + move** to rotate the globe, **thumbstick ←/→** to scrub time, **↑/↓** to resize, **trigger** on a launch site for its details, **trigger** elsewhere to play or pause. The filters keep their explore-mode values.
-
-Without a headset:
-
-- open `http://localhost:5173/?xr-emulator` under `npm run dev`. It loads Meta's emulated WebXR runtime ([iwer](https://www.npmjs.com/package/iwer)) and pretends to be a Quest 3. Or
-- install the "Immersive Web Emulator" browser extension, which adds a panel to move the emulated headset and controllers.
-
-A real headset needs to reach the laptop over HTTPS, which the dev server does not provide; on the laptop itself, `localhost` works.
 
 ## Project layout
 
 - `Space_Missions_and_Launches_1957_to_2024/`: raw CSV data
 - `scripts/prep-data.mjs`: converts the CSVs to one compact JSON file (quiz rounds with camera focus, story figures, country × era grid, coastlines) and checks the figures the story quotes
 - `scripts/vite-relay.mjs`: Vite plugin that relays messages between big screen and phone; `src/net/link.js` is the client side
-- `src/main.js`: boot and render loop; `src/scene/*`: globe, launch points, rockets, orbit shells, sites and clusters, heatmap, camera, WebXR (`xr.js`)
+- `src/main.js`: boot and render loop; `src/scene/*`: globe, launch points, rockets, orbit shells, sites and clusters, heatmap, camera
 - `src/explore/*`: explore mode (timeline, filters, detail cards, playback)
 - `src/game/*`: quiz (`game.js`), rules (`rules.js`, tested in `test/`), finale grid (`grid.js`)
 - `src/phone/*`, `phone.html`: phone controller

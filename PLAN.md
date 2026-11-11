@@ -1,8 +1,6 @@
 # PLAN: Orbit of History prototype
 
-Status (2026-11): M1–M6 are done (data layer, explore mode, phone link, sound, the Higher/Lower story quiz that replaced the tapping game, WebXR). Next: docs and the video (M7).
-
-M6 (WebXR) as built: `src/scene/xr.js`, Enter VR in explore mode; globe 50 cm across at 1.25 m; grip rotates, thumbstick scrubs time / resizes, trigger opens a site card or toggles play. Tested with iwer (`?xr-emulator`, dev only); controllers are drawn locally instead of the downloaded XRControllerModelFactory models, so nothing is fetched from the internet.
+Status (2026-11): M1–M5 are done (data layer, explore mode, phone link, sound, and the Higher/Lower story quiz that replaced the tapping game). A WebXR mode (M6) was built and then removed again at the team's request; it is in the git history (commit 5a767a6) if it is ever needed. Next: docs and the video (M7).
 
 ## M5: replace the tapping game with a Higher/Lower story quiz
 
@@ -99,7 +97,7 @@ Remove the LAUNCH button and the bloc picker. Keep the blip and vibration on but
 | # | Work | Done when |
 |---|---|---|
 | M5 | Quiz data, rules and tests, game rewrite, phone views | A full 10-round run on phone and on the screen alone; `npm test` green |
-| M6 | WebXR (unchanged from the old plan) | Globe viewable and rotatable in the Immersive Web Emulator |
+| M6 | ~~WebXR~~: built, then removed again (see commit 5a767a6) | – |
 | M7 | Docs (README, CLAUDE.md, concepts note), record the video | Video uploaded |
 
 ### Verification
@@ -119,7 +117,7 @@ Remove the LAUNCH button and the bloc picker. Keep the blip and vibration on but
 
 ## Original plan (M1–M4, done)
 
-> Implemented and pushed. **§7 (tapping game) and §8 (phone page) are superseded** by the Higher/Lower quiz above; §6 (phone link), §9 (audio) and the explore/scene sections still describe the code. §10 (WebXR) is now milestone M6.
+> Implemented and pushed. **§7 (tapping game) and §8 (phone page) are superseded** by the Higher/Lower quiz above; §6 (phone link), §9 (audio) and the explore/scene sections still describe the code. §10 (WebXR) was built as M6 and removed again.
 
 ### Context
 

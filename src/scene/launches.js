@@ -34,7 +34,6 @@ export function createLaunchPoints(data, renderer) {
     uOutcome: { value: 0 },
     uSize: { value: 5 * renderer.getPixelRatio() },
     uDim: { value: 1 }, // global brightness, the game dims the sky during reveals
-    uPointScale: { value: 1 }, // world scale; WebXR shrinks the world, so points shrink with it
   };
 
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
@@ -46,7 +45,7 @@ export function createLaunchPoints(data, renderer) {
     // Compiled as GLSL ES 3.00 by three r170 (WebGLProgram.js), so int bit ops work.
     vertexShader: /* glsl */ `
       attribute float aT, aBloc, aOrbit, aMission, aEra, aFailed, aEscape;
-      uniform float uTimeY, uTravel, uSize, uPointScale;
+      uniform float uTimeY, uTravel, uSize;
       uniform int uBlocMask, uOrbitMask, uMissionMask, uEraMask, uOutcome;
       varying vec3 vColor; varying float vFresh;
       bool bit(int mask, float i) { return ((mask >> int(i + 0.5)) & 1) == 1; }
@@ -59,7 +58,7 @@ export function createLaunchPoints(data, renderer) {
         vFresh = ok ? exp(-age * 4.0) : 0.0; // newly arrived points flare up briefly
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         float size = uSize * (aFailed > 0.5 ? 0.7 : 1.0) * (1.0 + 1.5 * vFresh);
-        gl_PointSize = ok ? size * uPointScale * (2.0 / -mv.z) : 0.0;
+        gl_PointSize = ok ? size * (2.0 / -mv.z) : 0.0;
         gl_Position = ok ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `

@@ -4,17 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (M1–M6 done: data, explore, phone link, sound, Higher/Lower quiz, WebXR; M7 = docs and video, due 2026-11-29). No linter; unit tests only for the pure quiz rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). Blender models, if any, would be exported as glTF/GLB.
+Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (M1–M6 done: data, explore, phone link, sound, Higher/Lower quiz, WebXR; M7 = docs and video, due 2026-11-29). No linter; unit tests only for the pure quiz rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). No Blender models are used: rockets are GPU points, the Earth is coastlines from world-atlas.
 
 ## Commands
 
 - `npm install`
 - `npm run dev`: runs `prep-data`, then starts the Vite dev server on the LAN. Required for phone play: the phone opens `/phone.html?room=CODE` (QR on the start screen). On networks that block device-to-device traffic (university Wi-Fi), use a laptop or phone hotspot.
 - `npm run build`: runs `prep-data`, then builds to `dist/`
+- `npm run preview`: serves the build; phone play and `?xr-emulator` only work under `npm run dev`
 - `npm run prep-data`: regenerates `public/data/launches.json` from the CSVs
 - `npm test`: runs `node --test` on `test/**/*.test.mjs`
 
 `public/data/` is generated and gitignored. If the app 404s on `/data/launches.json`, run `prep-data`.
+
+UI changes were checked with Playwright (headless Chromium with SwiftShader WebGL, a second page as the phone, iwer for VR), driven from outside the repo; there are no committed UI tests. `window.swd` gives such scripts access to the app's objects.
 
 ## Code layout
 
@@ -29,15 +32,15 @@ Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementatio
 - `src/scene/heatmap.js`: surface heat from per-site launch counts in a 5-year window (Gaussian per site in the fragment shader); `src/scene/sites.js` merges sites within 3° into clusters when the camera is farther than 3.0. Both get their counts from the single pass in `explore.js` `updateStats()`. `src/audio.js`: synthesized WebAudio effects hooked to `rockets.onFire` and game events; M mutes.
 - `src/scene/xr.js`: WebXR. All visualization objects live in a `world` group (main.js) that VR shrinks (scale 0.25) and places at 1.25 m height; `uPointScale` in the launch/rocket shaders keeps point sizes right. Controllers are drawn as simple rays (no downloaded models), panels are CanvasTextures. `?xr-emulator` under `npm run dev` installs iwer (dev dependency, dynamically imported only in dev, so it stays out of the build).
 - Modes: the app opens on the game start screen; `body.mode-game` / `body.mode-explore` switch which HUD is visible. `explore.enter()` / `leave()` restore explore filters and pause playback.
-- `index.html` and `src/style.css` hold the HUD: filter panel, toggles, detail card, timeline, data notice dialog.
+- `index.html` and `src/style.css` hold the HUD: filter panel, toggles, detail card, timeline, data notice dialog, and the game's start screen, QR lobby (with a firewall hint), question cards, progress strip and result card.
 
 ## Context: university assignment
 
 Course "Storytelling with Data" (FHV, WiSe 2026, Dr. Peter Hoffmann). Team of 2. Brief is in `swd-ws2026-formales.pdf` (German). The task is a concept plus a mock-up/prototype for an **immersive, interactive visualization** of one dataset. This project uses Dataset 1, the space missions data. Only a subset of the data is required.
 
 Deliverables:
-- Concepts live in `concepts/` (see `concepts/README.md`): `v1_2026-10-07_submitted/` is the submitted concept, `v2_2026-11-11_game-mode/` ("Orbit of History", adds a phone game mode) is the current concept, with its tapping game since replaced by a Higher/Lower quiz (see `concepts/README.md`).
-- **Written concept, due 2026-10-07 23:59** (ILIAS upload), about 3–5 pages plus formal pages. It covers the dataset and its preparation, the chosen visualization metaphor, and the planned interactions (sketched mock-up).
+- Concepts live in `concepts/` (see `concepts/README.md`): `v1_2026-10-07_submitted/` is the submitted concept, `v2_2026-11-11_game-mode/` ("Orbit of History", adds a phone game mode) is the current concept, with its tapping game since replaced by a Higher/Lower quiz. `concepts/README.md` also lists what changed between the 07.10 plan and the prototype, for the video's reflection.
+- **Written concept, due 2026-10-07 23:59** (ILIAS upload): done, submitted as v1.
 - **Video presentation, due 2026-11-29**, about 10 min (mock-up description and demo) plus 2 min reflecting on the 07.10 plan.
 
 Expected interaction types: spatial navigation (VR, WebXR, or 3D mock-up), filtering, detail-on-demand, heatmaps/cluster views. The prototype should support these, and storytelling matters as much as the tech.
@@ -61,10 +64,11 @@ Caveats to keep in mind when telling stories:
 - `launch_cost_m_usd` is missing for about 64% of launches (4831/7500). `failure_mode` is only populated for failures (blank means success).
 - Per-entity aggregates in `launch_sites.csv` and `organizations.csv` (`total_launches`, `launches_total`) don't necessarily match counts derived from `launches.csv`. Recompute from the fact table when consistency matters.
 - `country` in `launches.csv` is a coarse bucket (USA, USSR, Russia, China, Europe, Japan, India, Other).
+- Oddities the app points out: the busiest US site in 1957–1969 is Mahia Peninsula LC-1 (New Zealand); there are more crewed launches in 1957–1969 (226) than in 2010–2024 (120); Plesetsk is busier than Baikonur in 1970–1989 (517 vs 490). All European launches in 1990–2009 leave from Kourou (French Guiana), which is why the quiz camera shows South America for Europe.
 - Categorical vocabularies: 9 `orbit` values (LEO, SSO, GEO, ISS, GTO, MEO, TLI, HEO, Interplanetary), 18 `mission_type` values, 5 `rocket_era` values (Cold War, Post-Cold War, Post-Soviet, Modern, New Space).
 
 ## Design direction
 
 - Launch sites have real lat/lon, so the globe with sites as anchors is the spatial base. Time (1957–2024, via `year`) is the animation and filter axis.
 - Keep the data layer separate from rendering. Extend `prep-data.mjs` when a view needs new fields.
-- Blender assets should be GLB with Draco/meshopt compression, small enough for a quick browser or WebXR demo.
+- Everything runs locally: no CDN fetches at runtime (e.g. WebXR controllers are drawn, not loaded via XRControllerModelFactory). Phone play goes through the Vite dev server, not a separate backend.

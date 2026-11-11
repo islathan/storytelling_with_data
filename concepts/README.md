@@ -33,6 +33,15 @@ A checklist for the 2-minute reflection, comparing `v1_2026-10-07_submitted/` wi
 | Demo via link without installation | Runs locally with `npm run dev`; phone joins by QR over a hotspot | changed |
 | Not in v1 | Phone controller, sound, "How much should you trust this dataset?" finale with the country × era grid | added |
 
+### Interaction types from the brief
+
+| Interaction type | Game | Explore |
+|---|---|---|
+| Spatial navigation | Camera flies to each round's launch sites | Rotate/zoom the 3D globe, camera flights to sites, clusters split when zooming in |
+| Filtering | Each round narrows the globe to one country, site or period | Country, outcome, orbit, mission type, era; timeline |
+| Detail on demand | Result card with insight; phone shows the round | Site and launch cards (mirrored on the phone), hover tooltips |
+| Heatmap / clusters | Finale: country × era grid as a heatmap | Surface heatmap of launch activity, site clusters |
+
 Reasons worth mentioning: the tapping game from v2 failed in a real test (see above); a quiz keeps the story's chronology but makes the audience commit to a guess first (Kim et al. 2017, cited in v2); the dataset's oddities (synthetic data) became part of the story instead of being hidden.
 
 ## v2 files

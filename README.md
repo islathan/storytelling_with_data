@@ -62,9 +62,9 @@ Without a phone, the game also works on the laptop alone: click **Start on this 
 - `src/explore/*`: explore mode (timeline, filters, detail cards, playback)
 - `src/game/*`: quiz (`game.js`), rules (`rules.js`, tested in `test/`), finale grid (`grid.js`)
 - `src/phone/*`, `phone.html`: phone controller
-- `src/audio.js`: synthesized sound effects (no audio files)
+- `src/audio.js`: synthesized sound effects (no audio files); `src/lib/*`: shared colors and a seeded random generator
 - `index.html`, `src/style.css`: big-screen page and HUD
-- `concepts/`: the written concepts and what changed since (see `concepts/README.md`); `PLAN.md`: implementation plan
+- `concepts/`: the written concepts and what changed since (see `concepts/README.md`); `scripts/fix-concept-v2-pdf.py` made the fixed v2 PDF; `PLAN.md`: implementation plan
 
 ## Data notes
 

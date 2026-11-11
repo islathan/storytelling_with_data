@@ -96,9 +96,11 @@ export function createRockets(renderer) {
   let dirty = false;
   const c = new THREE.Color();
 
-  return {
+  const api = {
     points,
     uniforms,
+    /** Optional callback for every fired rocket ({ kind, fail, failAt, duration }), used for sound. */
+    onFire: null,
     /**
      * Fires one rocket.
      * @param {{from: THREE.Vector3, to: THREE.Vector3, color: string|THREE.Color, fail?: boolean,
@@ -118,6 +120,7 @@ export function createRockets(renderer) {
         params.set([duration, fail ? 1 : 0, failAt, kind], v * 4);
       }
       dirty = true;
+      api.onFire?.({ kind, fail, failAt, duration });
     },
     /** Call once per frame with the current time in seconds. */
     update(now) {
@@ -127,4 +130,5 @@ export function createRockets(renderer) {
       dirty = false;
     },
   };
+  return api;
 }

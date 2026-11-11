@@ -22,7 +22,7 @@ const REVEAL_S = 8;
 const EMPTY_S = 4;
 const FINALE_S = 4;
 
-export function createGame({ data, view, launches, rockets, playback, link, onExit }) {
+export function createGame({ data, view, launches, rockets, playback, link, audio, onExit }) {
   const { launches: L, levels, cats } = data;
   const grid = createGrid($('g-grid'), data);
   const rng = mulberry32(Date.now() >>> 0);
@@ -36,6 +36,7 @@ export function createGame({ data, view, launches, rockets, playback, link, onEx
     lastSeq: 0,
     unlocked: cats.bloc.map(() => levels.map(() => false)),
     result: null,
+    lastYear: 0, // for the yearly tick during PLAY
   };
 
   // Sorted launch times per bloc and level, for the reveal counter.
@@ -216,6 +217,7 @@ export function createGame({ data, view, launches, rockets, playback, link, onEx
   function reveal() {
     $('g-taps').textContent = `You: ${s.taps} taps = ${fmt(s.taps * LAUNCHES_PER_TAP)} launches`;
     playback.setTravelOverride(FLIGHT_S * ((lv().to - lv().from + 1) / REVEAL_S));
+    audio.reveal();
     setPhase('REVEAL');
   }
 
@@ -225,6 +227,7 @@ export function createGame({ data, view, launches, rockets, playback, link, onEx
     const c = cell();
     const ok = withinWindow(s.taps, c.targetTaps);
     if (ok) s.unlocked[s.bloc][s.level] = true;
+    (ok ? audio.unlock : audio.miss)();
     const acc = Math.round(accuracy(s.taps, c.targetTaps) * 100);
     const l = lv();
     const insight = `${data.levelInsights[s.level]} ${cats.bloc[s.bloc]} made ${Math.round(c.shareOfLevel * 100)}% of all launches in ${l.from}–${l.to}; ${Math.round(c.failRate * 100)}% of them failed.`;
@@ -251,6 +254,24 @@ export function createGame({ data, view, launches, rockets, playback, link, onEx
     if (s.phase === 'EMPTY') playback.seek(lv().to + 0.999);
     hideCard();
     if (s.level < levels.length - 1) { s.level++; intro(); } else finale();
+  }
+
+  /** Finale without playing first (the "Finale" button in explore mode). */
+  function showFinale() {
+    document.body.classList.add('mode-game');
+    show('game', true);
+    show('start', false);
+    show('lobby', false);
+    show('g-hud', true);
+    s.bloc = -1;
+    s.level = levels.length - 1;
+    $('g-bloc').textContent = '';
+    $('g-level').textContent = 'Orbit of History';
+    $('g-years').textContent = `${data.minYear}–${data.maxYear}`;
+    $('g-year').textContent = data.maxYear;
+    $('g-taps').textContent = '';
+    $('g-timer-bar').style.transform = 'scaleX(0)';
+    finale();
   }
 
   function finale() {
@@ -294,7 +315,9 @@ export function createGame({ data, view, launches, rockets, playback, link, onEx
     if (s.phase === 'PLAY') {
       const l = lv();
       const p = Math.min(1, e / l.durationS);
-      $('g-year').textContent = Math.min(l.to, Math.floor(l.from + p * (l.to - l.from + 1)));
+      const year = Math.min(l.to, Math.floor(l.from + p * (l.to - l.from + 1)));
+      if (year !== s.lastYear) { s.lastYear = year; audio.tick(); }
+      $('g-year').textContent = year;
       $('g-timer-bar').style.transform = `scaleX(${p})`;
       if (p >= 1) reveal();
     } else if (s.phase === 'REVEAL') {
@@ -354,5 +377,5 @@ export function createGame({ data, view, launches, rockets, playback, link, onEx
   $('start-explore').addEventListener('click', exit);
   $('lobby-back').addEventListener('click', exit);
 
-  return { open, update, get phase() { return s.phase; } };
+  return { open, showFinale, update, get phase() { return s.phase; } };
 }

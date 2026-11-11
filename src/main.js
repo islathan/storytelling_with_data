@@ -6,6 +6,8 @@ import { createLaunchPoints } from './scene/launches.js';
 import { createRockets } from './scene/rockets.js';
 import { createShells } from './scene/shells.js';
 import { createSites } from './scene/sites.js';
+import { createHeatmap } from './scene/heatmap.js';
+import { createAudio } from './audio.js';
 import { createPlayback } from './explore/playback.js';
 import { createExplore } from './explore/explore.js';
 import { createGame } from './game/game.js';
@@ -25,6 +27,19 @@ const rockets = createRockets(renderer);
 scene.add(rockets.points);
 const sites = createSites(data);
 scene.add(sites.group);
+const heatmap = createHeatmap(data);
+scene.add(heatmap.mesh);
+
+// Sound (PLAN.md §9): every rocket can make a sound; M or the ♪ button mutes.
+const audio = createAudio();
+rockets.onFire = (r) => audio.rocket(r);
+const soundButton = document.getElementById('sound');
+const syncSound = () => soundButton.classList.toggle('off', audio.muted);
+soundButton.addEventListener('click', () => { audio.setMuted(!audio.muted); syncSound(); });
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.target.closest('input, textarea')) { audio.setMuted(!audio.muted); syncSound(); }
+});
+syncSound();
 
 // The phone link only exists under `npm run dev` (Vite's WebSocket); otherwise a stub.
 const link = connect({ role: 'screen' });
@@ -32,10 +47,11 @@ const link = connect({ role: 'screen' });
 let explore = null;
 const playback = createPlayback({ data, launches, rockets, getFilter: () => explore.filter });
 explore = createExplore({
-  data, view, launches, playback, sites, shells,
+  data, view, launches, playback, sites, shells, heatmap,
   onCard: (card) => link.send('card', card), // mirror detail cards on the phone
+  onFinale: () => { explore.leave(); game.showFinale(); },
 });
-const game = createGame({ data, view, launches, rockets, playback, link, onExit: () => explore.enter() });
+const game = createGame({ data, view, launches, rockets, playback, link, audio, onExit: () => explore.enter() });
 
 // Mode router: the app opens on the game's start screen (PLAN.md §7).
 document.getElementById('t-game').addEventListener('click', () => { explore.leave(); game.open(); });
@@ -56,4 +72,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Handy for debugging in the browser console.
-Object.assign(window, { swd: { data, view, playback, explore, game, rockets, launches, link } });
+Object.assign(window, { swd: { data, view, playback, explore, game, rockets, launches, link, sites, heatmap, audio } });

@@ -6,11 +6,12 @@ import { createFilter, passesFilter } from '../data.js';
 import { R } from '../scene/globe.js';
 import { BLOC_COLORS } from '../lib/colors.js';
 import { siteCard, launchCard } from './cards.js';
+import { HEAT_WINDOW_YEARS } from '../scene/heatmap.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('en-US');
 
-export function createExplore({ data, view, launches, playback, sites, shells, onCard = () => {} }) {
+export function createExplore({ data, view, launches, playback, sites, shells, heatmap, onCard = () => {}, onFinale = () => {} }) {
   const { cats, launches: L } = data;
   const filter = createFilter(data);
   let active = false;
@@ -74,16 +75,25 @@ export function createExplore({ data, view, launches, playback, sites, shells, o
     renderCard();
   }
 
-  // --- stats line ----------------------------------------------------------
+  // --- stats line, per-site counts for clusters and heatmap (one pass) ------
   let lastStats = 0;
+  const siteTotal = new Array(data.sites.length).fill(0);
+  const siteWindow = new Array(data.sites.length).fill(0);
   function updateStats() {
     let n = 0, ok = 0;
+    const t = playback.timeY;
+    siteTotal.fill(0);
+    siteWindow.fill(0);
     for (let i = 0; i < L.n; i++) {
-      if (data.tY[i] > playback.timeY || !passesFilter(data, filter, i)) continue;
+      if (data.tY[i] > t || !passesFilter(data, filter, i)) continue;
       n++;
       ok += L.success[i];
+      siteTotal[L.site[i]]++;
+      if (data.tY[i] > t - HEAT_WINDOW_YEARS) siteWindow[L.site[i]]++;
     }
     $('stats').textContent = `${fmt(n)} launches · ${n ? Math.round((100 * ok) / n) : 0}% successful · according to the dataset`;
+    sites.setCounts(siteTotal);
+    heatmap.setCounts(siteWindow);
   }
 
   // --- timeline ------------------------------------------------------------
@@ -203,10 +213,14 @@ export function createExplore({ data, view, launches, playback, sites, shells, o
   view.renderer.domElement.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
   view.renderer.domElement.addEventListener('pointerup', (e) => {
     if (!active || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
-    const si = sites.pick(e.clientX, e.clientY, view.camera);
-    if (si >= 0) {
-      view.flyTo(sites.meshes[si].position, { distance: 2.2 });
-      openCard('site', si);
+    const hit = sites.pick(e.clientX, e.clientY, view.camera);
+    if (hit?.kind === 'site') {
+      view.flyTo(sites.positionOf(hit), { distance: 2.2 });
+      openCard('site', hit.index);
+      return;
+    }
+    if (hit?.kind === 'cluster') { // zoom in far enough to split the cluster
+      view.flyTo(sites.positionOf(hit), { distance: 2.2 });
       return;
     }
     const li = pickLaunch(e.clientX, e.clientY);
@@ -216,21 +230,31 @@ export function createExplore({ data, view, launches, playback, sites, shells, o
   // Hover tooltip on sites.
   const tip = $('tooltip');
   view.renderer.domElement.addEventListener('pointermove', (e) => {
-    const si = active ? sites.pick(e.clientX, e.clientY, view.camera) : -1;
-    view.renderer.domElement.style.cursor = si >= 0 ? 'pointer' : '';
-    if (si < 0) return void (tip.hidden = true);
+    const hit = active ? sites.pick(e.clientX, e.clientY, view.camera) : null;
+    view.renderer.domElement.style.cursor = hit ? 'pointer' : '';
+    if (!hit) return void (tip.hidden = true);
+    const members = hit.kind === 'site' ? [hit.index] : sites.clusters[hit.index].members;
     let n = 0, ok = 0;
     for (let i = 0; i < L.n; i++) {
-      if (L.site[i] !== si || data.tY[i] > playback.timeY || !passesFilter(data, filter, i)) continue;
+      if (!members.includes(L.site[i]) || data.tY[i] > playback.timeY || !passesFilter(data, filter, i)) continue;
       n++;
       ok += L.success[i];
     }
-    const s = data.sites[si];
+    const year = Math.floor(playback.timeY);
+    const rate = n ? ` · ${Math.round((100 * ok) / n)}% successful` : '';
     tip.hidden = false;
     tip.style.left = `${e.clientX + 14}px`;
     tip.style.top = `${e.clientY + 14}px`;
-    tip.textContent = `${s.name} (${s.country}) · ${fmt(n)} launches until ${Math.floor(playback.timeY)}` +
-      (n ? ` · ${Math.round((100 * ok) / n)}% successful` : '');
+    if (hit.kind === 'site') {
+      const s = data.sites[hit.index];
+      tip.textContent = `${s.name} (${s.country}) · ${fmt(n)} launches until ${year}${rate}`;
+    } else {
+      tip.innerHTML = '';
+      const head = document.createElement('b');
+      head.textContent = `${members.length} nearby sites · ${fmt(n)} launches until ${year}${rate}`;
+      tip.append(head, ...members.map((j) => Object.assign(document.createElement('div'), { textContent: data.sites[j].name })),
+        Object.assign(document.createElement('div'), { className: 'muted', textContent: 'Click to zoom in' }));
+    }
   });
   view.renderer.domElement.addEventListener('pointerleave', () => (tip.hidden = true));
 
@@ -246,6 +270,13 @@ export function createExplore({ data, view, launches, playback, sites, shells, o
   }
   toggle('t-shells', (on) => (shells.visible = on));
   toggle('t-labels', (on) => sites.setLabelsVisible(on));
+  let heatOn = false;
+  const setHeat = (on) => {
+    heatmap.setVisible(on);
+    launches.uniforms.uDim.value = on ? 0.45 : 1; // let the heat show through the points
+  };
+  toggle('t-heat', (on) => { heatOn = on; setHeat(on); });
+  $('t-finale').addEventListener('click', () => onFinale());
 
   $('info').addEventListener('click', () => $('notice').showModal());
   function showNoticeOnce() {
@@ -267,12 +298,14 @@ export function createExplore({ data, view, launches, playback, sites, shells, o
       active = true;
       document.body.classList.add('mode-explore');
       applyFilter();
+      setHeat(heatOn);
       if (!playback.playing) playback.seek(playback.timeY);
       showNoticeOnce();
     },
     leave() {
       active = false;
       playback.play(false);
+      setHeat(false);
       document.body.classList.remove('mode-explore');
       $('tooltip').hidden = true;
     },

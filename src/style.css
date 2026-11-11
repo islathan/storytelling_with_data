@@ -201,3 +201,4 @@ button.lower { background: #a61e4d; border-color: #f06595; }
 body[data-phase="RESULT"] #g-question .keys, body[data-phase="SUMMARY"] #g-question, body[data-phase="FINALE"] #g-question { display: none; }
 #toggles button:disabled { opacity: 0.4; cursor: not-allowed; }
 body.xr #labels { display: none; }
+#g-focus { text-shadow: 0 0 6px #000; }

@@ -208,6 +208,7 @@ const QUIZ = [
     insight: 'Early American rockets failed even more often than Soviet ones: about two in five, according to the dataset.' },
   { chapter: 1, type: 'year', prompt: 'In which year of the Cold War were the most rockets launched?',
     question: 'peakYear', from: 1970, to: 1989, expectYear: 1982,
+    scope: { from: 1970, to: 1989 }, // launches the camera should frame
     insight: 'Launches became routine: 165 in 1982, the Cold War peak in the dataset.' },
   { chapter: 1, type: 'hl', prompt: 'Which cosmodrome was busier during the Cold War?',
     known: { label: 'Baikonur, 1970–1989', sitePrefix: 'Baikonur', from: 1970, to: 1989, metric: 'launches' },
@@ -226,6 +227,7 @@ const QUIZ = [
     insight: 'Europe edged out China by just five launches in 1990–2009, according to the dataset. China\'s boom was still to come.' },
   { chapter: 3, type: 'year', prompt: 'In which year did China first launch more rockets than Russia?',
     question: 'firstYearAOverB', a: 'China', b: 'USSR/Russia', aLabel: 'China', bLabel: 'Russia', from: 2010, to: 2024, expectYear: 2016,
+    scope: { blocs: ['China', 'USSR/Russia'], from: 2010, to: 2024 },
     insight: 'From 2016 on, China launched more rockets than Russia in most years, according to the dataset.' },
   { chapter: 3, type: 'hl', prompt: 'Whose rockets fail more often today?',
     known: { label: 'USA, 2010–2024', bloc: 'USA', from: 2010, to: 2024, metric: 'failRate' },
@@ -271,6 +273,44 @@ function resolveEntity(e) {
   return { label: e.label, metric: e.metric, value, display, match };
 }
 
+/**
+ * Camera target for a round: the launch-weighted center of the sites the round is
+ * about. `strength` near 1 means the launches cluster in one region; near 0 they are
+ * spread around the globe and the game zooms out instead. `site` is the busiest site,
+ * named in a caption so a view of e.g. Kourou (French Guiana) explains itself.
+ */
+function focusOf({ blocs = null, sites: siteIdx = null, crewed = null, from, to }) {
+  const blocIdx = blocs?.map((b) => (typeof b === 'number' ? b : BLOCS.indexOf(b)));
+  const count = new Array(sites.length).fill(0);
+  for (let i = 0; i < L.n; i++) {
+    if (L.year[i] < from || L.year[i] > to) continue;
+    if (blocIdx && !blocIdx.includes(L.bloc[i])) continue;
+    if (siteIdx && !siteIdx.includes(L.site[i])) continue;
+    if (crewed !== null && crewed !== undefined && L.crewed[i] !== crewed) continue;
+    count[L.site[i]]++;
+  }
+  const rad = Math.PI / 180;
+  let x = 0, y = 0, z = 0, n = 0;
+  count.forEach((c, i) => {
+    if (!c) return;
+    const { lat, lon } = sites[i];
+    x += c * Math.cos(lat * rad) * Math.cos(lon * rad);
+    y += c * Math.cos(lat * rad) * Math.sin(lon * rad);
+    z += c * Math.sin(lat * rad);
+    n += c;
+  });
+  assert(n > 0, `quiz focus: no launches ${from}–${to}`);
+  const len = Math.hypot(x, y, z) / n;
+  const top = count.indexOf(Math.max(...count));
+  return {
+    lat: +(Math.atan2(z, Math.hypot(x, y)) / rad).toFixed(2),
+    lon: +(Math.atan2(y, x) / rad).toFixed(2),
+    strength: +len.toFixed(2),
+    site: top,
+    siteShare: +(count[top] / n).toFixed(2),
+  };
+}
+
 const blocYear = (b, y) => yearly[y - minYear][BLOCS.indexOf(b)];
 const quiz = QUIZ.map((q, idx) => {
   const where = `quiz round ${idx + 1}`;
@@ -281,7 +321,7 @@ const quiz = QUIZ.map((q, idx) => {
     assert(known.value !== hidden.value, `${where}: tie (${known.value})`);
     const answer = hidden.value > known.value ? 'higher' : 'lower';
     assert(answer === q.expect, `${where}: answer is ${answer}, the round was written for ${q.expect}`);
-    return { type: 'hl', chapter: q.chapter, prompt: q.prompt, known, hidden, answer, insight: q.insight };
+    return { type: 'hl', chapter: q.chapter, prompt: q.prompt, known, hidden, answer, insight: q.insight, focus: focusOf(hidden.match) };
   }
   const span = [];
   for (let y = q.from; y <= q.to; y++) span.push(y);
@@ -301,7 +341,7 @@ const quiz = QUIZ.map((q, idx) => {
     series = { years: span, a, b, aLabel: q.aLabel, bLabel: q.bLabel };
   }
   assert(answer === q.expectYear, `${where}: answer is ${answer}, the round was written for ${q.expectYear}`);
-  return { type: 'year', chapter: q.chapter, prompt: q.prompt, from: q.from, to: q.to, answer, series, insight: q.insight };
+  return { type: 'year', chapter: q.chapter, prompt: q.prompt, from: q.from, to: q.to, answer, series, insight: q.insight, focus: focusOf(q.scope) };
 });
 
 // --- coastlines -------------------------------------------------------------

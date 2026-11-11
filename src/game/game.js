@@ -174,16 +174,21 @@ export function createGame({ data, view, launches, playback, link, audio, onExit
     question();
   }
 
-  function flyFor(m) {
-    let siteIdx = -1;
-    if (m.sites) siteIdx = m.sites[0];
-    else if (m.blocs?.length === 1) {
-      const cells = data.game[m.blocs[0]];
-      siteIdx = cells.reduce((best, c) => (c.launches > best.launches ? c : best)).topSite;
-    }
-    if (siteIdx < 0) return;
-    const site = data.sites[siteIdx];
-    view.flyTo(latLonToVec3(site.lat, site.lon, R), { distance: m.sites ? 2.6 : 3.2, ms: 1400 });
+  /**
+   * Every round moves the camera to the launches it is about (`focus` from prep-data):
+   * close in when they cluster in one region, farther out when they are spread, and a
+   * fixed overview when they come from all over the world. The caption names the
+   * busiest site, so e.g. a view of Kourou (French Guiana) for Europe explains itself.
+   */
+  function flyToFocus(f) {
+    const spread = f.strength < 0.5;
+    const target = spread ? latLonToVec3(35, 20, R) : latLonToVec3(f.lat, f.lon, R);
+    const distance = spread ? 4.4 : f.strength > 0.85 ? 3.0 : 3.8;
+    view.flyTo(target, { distance, ms: 1400 });
+    const site = data.sites[f.site];
+    $('g-focus').textContent = spread
+      ? 'Launch sites all over the world'
+      : `Busiest launch site: ${site.name} (${site.country})`;
   }
 
   function question() {
@@ -207,7 +212,6 @@ export function createGame({ data, view, launches, playback, link, audio, onExit
       show('q-hl-buttons', true);
       playback.seek(r.hidden.match.from);
       $('g-year').textContent = r.hidden.match.from === r.hidden.match.to ? r.hidden.match.from : `${r.hidden.match.from}–${r.hidden.match.to}`;
-      flyFor(r.hidden.match);
     } else {
       s.yearGuess = Math.round((r.from + r.to) / 2);
       $('q-year-range').textContent = `Pick a year between ${r.from} and ${r.to}`;
@@ -216,6 +220,7 @@ export function createGame({ data, view, launches, playback, link, audio, onExit
       playback.seek(r.from);
       $('g-year').textContent = `${r.from}–${r.to}`;
     }
+    flyToFocus(r.focus);
     renderProgress();
     setPhase('QUESTION');
   }
@@ -362,6 +367,7 @@ export function createGame({ data, view, launches, playback, link, audio, onExit
     show('q-year-area', false);
     show('q-chart', false);
     $('g-prompt').textContent = 'Your result';
+    $('g-focus').textContent = '';
     $('g-chapter').textContent = '';
     $('g-round').textContent = '';
     const { correct, score, best } = s.score;
@@ -403,6 +409,7 @@ export function createGame({ data, view, launches, playback, link, audio, onExit
     $('g-chapter').textContent = '';
     $('g-round').textContent = '';
     $('g-prompt').textContent = 'Orbit of History';
+    $('g-focus').textContent = '';
     $('g-year').textContent = `${data.minYear}–${data.maxYear}`;
     show('g-grid', true);
     grid.render({ unlocked: cats.bloc.map(() => levels.map(() => true)), bloc: -1, level: -1, revealAll: true });

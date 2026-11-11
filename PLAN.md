@@ -1,6 +1,8 @@
 # PLAN: Orbit of History prototype
 
-Status (2026-11): M1–M4 are done (data layer, explore mode, phone link, sound, the first game). The tapping game was replaced by a Higher/Lower story quiz (M5, below). Next: WebXR (M6), docs and the video (M7).
+Status (2026-11): M1–M6 are done (data layer, explore mode, phone link, sound, the Higher/Lower story quiz that replaced the tapping game, WebXR). Next: docs and the video (M7).
+
+M6 (WebXR) as built: `src/scene/xr.js`, Enter VR in explore mode; globe 50 cm across at 1.25 m; grip rotates, thumbstick scrubs time / resizes, trigger opens a site card or toggles play. Tested with iwer (`?xr-emulator`, dev only); controllers are drawn locally instead of the downloaded XRControllerModelFactory models, so nothing is fetched from the internet.
 
 ## M5: replace the tapping game with a Higher/Lower story quiz
 

@@ -44,12 +44,23 @@ The phone talks to the laptop through the Vite dev server, so phone play only wo
 
 Without a phone, the game also works on the laptop alone: click **Start on this screen**, then **↑/↓** (or H/L) for higher/lower, **←/→** to pick a year, **Enter** to lock in or continue and **Esc** to go to explore mode. For testing, `phone.html?room=CODE` can also be opened in a second browser window on the laptop.
 
+## VR (WebXR)
+
+In explore mode, **Enter VR** shows the globe in a headset, about 50 cm across at chest height. Controllers: **grip + move** to rotate the globe, **thumbstick ←/→** to scrub time, **↑/↓** to resize, **trigger** on a launch site for its details, **trigger** elsewhere to play or pause. The filters keep their explore-mode values.
+
+Without a headset:
+
+- open `http://localhost:5173/?xr-emulator` under `npm run dev`. It loads Meta's emulated WebXR runtime ([iwer](https://www.npmjs.com/package/iwer)) and pretends to be a Quest 3. Or
+- install the "Immersive Web Emulator" browser extension, which adds a panel to move the emulated headset and controllers.
+
+A real headset needs to reach the laptop over HTTPS, which the dev server does not provide; on the laptop itself, `localhost` works.
+
 ## Project layout
 
 - `Space_Missions_and_Launches_1957_to_2024/`: raw CSV data
 - `scripts/prep-data.mjs`: converts the CSVs to one compact JSON file (quiz rounds, story figures, coastlines included)
 - `scripts/vite-relay.mjs`: Vite plugin that relays messages between big screen and phone
-- `src/main.js`: boot and render loop; `src/scene/*`: globe, launch points, rockets, sites, heatmap
+- `src/main.js`: boot and render loop; `src/scene/*`: globe, launch points, rockets, sites, heatmap, WebXR (`xr.js`)
 - `src/explore/*`: explore mode (timeline, filters, detail cards); `src/game/*`: game mode and rules
 - `src/phone/*`, `phone.html`: phone controller
 - `index.html`, `src/style.css`: big-screen page and HUD

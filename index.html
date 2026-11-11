@@ -74,12 +74,12 @@
     </footer>
 
 
-    <!-- Game mode (PLAN.md §7) -->
+    <!-- Game mode: Higher/Lower story quiz (PLAN.md "Game") -->
     <div id="game" hidden>
       <section id="start" class="overlay" hidden>
         <p class="eyebrow">Storytelling with Data · FHV 2026</p>
         <h1>Orbit of History</h1>
-        <p class="lead">7,500 rocket launches, 1957–2024. Guess how many your country launched in each era, then watch what the dataset says.</p>
+        <p class="lead">7,500 rocket launches, 1957–2024. Ten rounds of higher or lower through the history of spaceflight. Guess first, then watch what the dataset says.</p>
         <div class="start-actions">
           <button id="start-play" class="primary big">Play with your phone</button>
           <button id="start-explore" class="big">Just explore</button>
@@ -100,23 +100,55 @@
         <p id="lobby-hint" class="muted small">Phone can't open the page? Both devices must be on the same network (a phone hotspot works),
           and the laptop's firewall must allow the port: <code>sudo ufw allow <span class="lobby-port">5173</span>/tcp</code>
           (close it again with <code>sudo ufw delete allow <span class="lobby-port">5173</span>/tcp</code>).</p>
-        <div id="lobby-blocs" class="bloc-buttons"></div>
-        <button id="lobby-back">Back to explore</button>
+        <div class="start-actions">
+          <button id="lobby-start" class="primary">Start on this screen</button>
+          <button id="lobby-back">Back to explore</button>
+        </div>
       </section>
 
       <div id="g-hud" hidden>
         <header id="g-top">
-          <p id="g-bloc" class="eyebrow"></p>
-          <h2 id="g-level"></h2>
-          <p id="g-years" class="muted"></p>
+          <p id="g-chapter" class="eyebrow"></p>
+          <h2 id="g-prompt"></h2>
           <p id="g-year"></p>
         </header>
-        <footer id="g-bottom">
-          <p id="g-taps"></p>
-          <div id="g-timer"><div id="g-timer-bar"></div></div>
-          <p class="muted small">Space = launch · Enter = continue · Esc = explore</p>
-        </footer>
-        <aside id="g-grid" class="panel"></aside>
+        <div id="g-status">
+          <p id="g-round" class="muted small"></p>
+          <div id="g-progress"></div>
+          <p id="g-score"></p>
+        </div>
+
+        <section id="g-question">
+          <div id="q-hl-area" hidden>
+            <div class="q-cards">
+              <div class="q-card known"><span class="q-label" id="q-known-label"></span><b id="q-known-value"></b></div>
+              <div class="q-vs">vs</div>
+              <div class="q-card" id="q-hidden-card">
+                <span class="q-label" id="q-hidden-label"></span><b id="q-hidden-value">?</b>
+                <div id="q-bar" hidden><div id="q-bar-fill"></div><i id="q-bar-mark" title="known value"></i></div>
+                <span id="q-guess-tag" class="muted small"></span>
+              </div>
+            </div>
+            <div id="q-hl-buttons" class="q-actions">
+              <button id="q-higher" class="hl higher">Higher ▲</button>
+              <button id="q-lower" class="hl lower">Lower ▼</button>
+            </div>
+          </div>
+          <div id="q-year-area" hidden>
+            <p id="q-year-range" class="muted"></p>
+            <div class="q-year-row">
+              <output id="q-year-value"></output>
+            </div>
+            <div id="q-year-buttons" class="q-actions">
+              <button id="q-minus" aria-label="One year earlier">−</button>
+              <button id="q-plus" aria-label="One year later">+</button>
+              <button id="q-lock" class="primary">Lock in</button>
+            </div>
+            <svg id="q-chart" viewBox="0 0 340 120" hidden></svg>
+          </div>
+          <p class="muted small keys">↑/↓ higher/lower · ←/→ year · Enter continue · Esc explore</p>
+        </section>
+        <aside id="g-grid" class="panel" hidden></aside>
       </div>
 
       <section id="g-card" class="panel" hidden>

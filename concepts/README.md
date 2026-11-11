@@ -5,7 +5,15 @@
 | `v1_2026-10-07_submitted/` | 2026-10-07 | Submitted to ILIAS (written concept deliverable) | Globe with launches as columns of light (height = year), guided story mode in 4 chapters, free explore mode. |
 | `v2_2026-11-11_game-mode/` | 2026-11-11 | Current plan, by Matthias Hefel & Elias Sohm | "Orbit of History": same globe and 4 eras, plus a smartphone game mode (guess launch counts by tapping, reveal, unlock) before explore mode. Rockets fly into orbit shells (height = orbit). Adds a phone controller and WebSocket relay. |
 
-v1 is the plan that the video's 2-minute reflection ("07.10 plan") refers to. v2 is what the prototype is being built toward.
+v1 is the plan that the video's 2-minute reflection ("07.10 plan") refers to. v2 is what the prototype is being built toward, with one change since (below).
+
+## Change after v2: Higher/Lower quiz instead of the tapping game (2026-11)
+
+After playing v2's tapping game on a real phone, the team dropped it: you can't tap as fast as the rockets fire (the busiest era needs about 150 taps in 30 seconds), and guessing a raw count by tapping didn't feel like a good way to learn the story.
+
+The prototype now has a **Higher/Lower story quiz** of 10 rounds in chronological order through the same four chapters. Each round shows a known card and a hidden card (for example "USA, 1957–1969: 318 launches" vs "USSR, 1957–1969"); the player answers Higher or Lower on the phone, and the globe replays the hidden card's launches while its counter climbs past or stays below the known value. Two rounds ask for a year instead (Cold War peak year; first year China out-launched Russia). The finale still asks "How much should you trust this dataset?", and the last round (more crewed launches in the 1960s than in 2010–2024) sets it up.
+
+Kept from v2: globe, orbit shells, rockets, explore mode, phone via QR (now through the Vite dev server instead of a separate relay server), the 7×4 country × era grid (now shown in the finale). The rounds and their figures are defined in `scripts/prep-data.mjs` (`QUIZ`) and asserted at build time. This change is material for the video's reflection.
 
 ## v2 files
 

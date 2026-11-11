@@ -1,6 +1,125 @@
-# Plan: "Orbit of History" prototype (game mode + explore mode), local-only
+# PLAN: Orbit of History prototype
 
-## Context
+Status (2026-11): M1–M4 are done (data layer, explore mode, phone link, sound, the first game). The tapping game was replaced by a Higher/Lower story quiz (M5, below). Next: WebXR (M6), docs and the video (M7).
+
+## M5: replace the tapping game with a Higher/Lower story quiz
+
+### Context
+
+M1–M4 of the original plan are done and pushed: data layer, explore mode (playback, rockets, filters, cards, heatmap, clusters), the phone link through the Vite dev server, sound, and a tapping game. After playing it on a real phone, the team rejected the tapping game: you can't tap as fast as the rockets fire (about 150 taps in 30 s for the busiest era), and the concept no longer convinces them.
+
+**New game, as agreed:** a **Higher/Lower quiz with occasional "guess the year" rounds**. It is a fixed **story run of 10 rounds** in chronological order through the 4 chapters, for **one player** on the phone. Each round shows a known card and a hidden card; the player answers Higher or Lower (or picks a year), and the globe reveals the answer with the real launches. Everything else stays: explore mode, the phone link, sounds, the finale, and the plan for WebXR and docs.
+
+### The 10 rounds
+
+All values were checked against `launches.csv` with an ad-hoc Python script in this session. `prep-data` recomputes them and asserts them at build time.
+
+| # | Chapter | Type | Known card | Hidden card | Answer |
+|---|---|---|---|---|---|
+| 1 | The Race 1957–69 | HL launches | USA, 1957–69: **318** | USSR, 1957–69 | Higher (533) |
+| 2 | The Race | HL fail rate | USSR, 1957–69: **31%** failed | USA, 1957–69 | Higher (41%) |
+| 3 | Cold War Routine 1970–89 | Year | "Which year had the most launches, 1970–89?" | slider 1970–1989 | 1982 (165) |
+| 4 | Cold War Routine | HL site | Baikonur, 1970–89: **490** | Plesetsk, 1970–89 | Higher (517) |
+| 5 | The Slump 1990–2009 | HL launches | USSR, 1970–89: **1,499** | Russia, 1990–2009 | Lower (619) |
+| 6 | The Slump | HL launches (close call) | China, 1990–2009: **173** | Europe, 1990–2009 | Higher (178) |
+| 7 | The New Boom 2010–24 | Year | "First year China launched more rockets than Russia?" | slider 2010–2024 | 2016 |
+| 8 | The New Boom | HL fail rate | USA, 2010–24: **17%** failed | China, 2010–24 | Lower (7%) |
+| 9 | The New Boom | HL launches | All launches in 1982 (Cold War peak): **165** | All launches in 2024 | Higher (265) |
+| 10 | The New Boom | HL crewed (sets up the finale) | Crewed launches, 1957–69: **226** | Crewed launches, 2010–24 | Lower (120) |
+
+Insight text per round, all framed "according to the dataset". For example, round 4: "The northern military cosmodrome was the busiest site of the Cold War." Round 10: "More crewed launches in the 1960s than today? Real history says otherwise, so keep this in mind for the finale."
+
+**Scoring** (pure functions in `src/game/rules.js`, unit-tested):
+- HL: correct = 100 points. Each further correct answer in a row adds +50 (streak).
+- Year: `max(0, 100 − 25·|guess − answer|)`. Being within ±1 year counts as correct for the streak.
+- The end screen shows "7 / 10 correct · 850 points" and the best streak.
+
+### Data: `scripts/prep-data.mjs`
+
+- Add a declarative `QUIZ` array. Each round has `chapter` (level index), `type: 'hl'|'year'`, `prompt`, the two entity specs `{ label, bloc?, country?, sitePrefix?, crewed?, from, to, metric: 'launches'|'failRate' }` (HL) or `{ from, to, question: 'peakYear'|'firstYearAOverB', a, b }` (year), plus `insight`.
+- Compute each value from the fact table and output `quiz` in `launches.json`:
+  - HL rounds: `known { label, value, display }`, `hidden { label, value, display, match }` and `answer`. `match` holds resolved indices (`blocs`, `country`, `sites`, `crewed`, `from`, `to`), so the browser can pick the launches for the reveal.
+  - Year rounds: `answer` and a `series` (per-year values for the reveal chart).
+- Assertions: no HL ties; each year answer is unique (for example, 1982 must be strictly the maximum); the 10 answers match the table above.
+- Keep `game[bloc][level].launches`, because the finale's 7×4 grid still uses it. Drop `targetTaps` and `tolerance`.
+
+### Game: rewrite `src/game/game.js`
+
+Reuse `playback.seek/advanceTo/setTravelOverride` (`src/explore/playback.js`), `rockets.fire` (`src/scene/rockets.js`), `view.flyTo`, the `card()`/`setPhase()`/`sendState()` helpers, the QR lobby, `finale()`/`showFinale()`/`finaleCard()`, and `exit()`.
+
+**Phases:** `START → LOBBY → QUESTION → REVEAL → RESULT → (next QUESTION | SUMMARY) → FINALE → explore`. There is no bloc picking any more: the player presses Start, on the phone or the screen.
+
+- **QUESTION, HL rounds:** a centered layout shows the chapter header plus two cards side by side, the known card with its value and the hidden card with a big "?", and the buttons **Higher ▲** and **Lower ▼**. The globe shows the sky up to the start of the hidden card's period.
+- **QUESTION, year rounds:** the prompt plus a year display. The answer comes from the phone's slider, or from ←/→ and Enter on the screen.
+- **REVEAL (about 6 s), HL rounds:** seek to the hidden period's start, then `advanceTo` the period's end with `filter = match(i)`, so only the hidden entity's rockets fire. All other points simply appear, so the sky keeps filling. The hidden card's counter climbs (launch count, or the live failure % as failures explode). A bar shows the climb against a marker at the known value, so the suspense is whether it passes the marker.
+- **REVEAL, year rounds:** the timeline scrubs from `from` to the answer year with all rockets. A small inline-SVG chart of the `series` marks the guessed year and the real year, for example China vs Russia per year with the crossing highlighted.
+- **RESULT:** "Correct!" or "Wrong" with both numbers, the points gained, the streak and the insight. Button Next (Enter).
+- **SUMMARY → FINALE:** the score card leads into the existing finale. The camera pulls back, the 7×4 grid is revealed as the space-race heatmap, and the "How much should you trust this dataset?" card appears.
+- **Progress strip:** 10 dots grouped by chapter (green = correct, red = wrong, white = current). It replaces the unlock grid during play; the grid now appears only in the finale.
+- **Keyboard on the big screen:** ↑/H = higher, ↓/L = lower, ←/→ = year ±1, Enter = lock in or next, Esc = explore.
+- **Sound:** `audio.reveal()` when the reveal starts, `unlock()` for correct, `miss()` for wrong, `tick()` while the counter climbs (thinned out).
+
+Remove the tap logic (`tap()`, PLAY phase, timer bar, bloc picker, `LAUNCHES_PER_TAP`, tolerance).
+
+**`src/game/rules.js`:** replace the contents with `hlCorrect(known, hidden, guess)`, `yearPoints(guess, answer)`, `yearCorrect(guess, answer)` and `applyAnswer(state, correct, points)` (score and streak). Rewrite `test/rules.test.mjs` to match.
+
+**`src/game/grid.js`:** keep it, but use it only with `revealAll` in the finale.
+
+### Phone: `phone.html`, `src/phone/phone.js`
+
+Views:
+- `wait`
+- `ready`: Start button
+- `question-hl`: the known card plus the hidden label, and two big buttons HIGHER ▲ / LOWER ▼
+- `question-year`: a large year readout, a range slider from `from` to `to`, −/+ buttons, and Lock in
+- `reveal`: "Watch the big screen"
+- `result`: correct/wrong, numbers, points, insight, and Next
+- `finale`
+- `explore`: mirrored cards, unchanged
+- `busy`
+
+Remove the LAUNCH button and the bloc picker. Keep the blip and vibration on button presses.
+
+**Protocol changes** (`src/net/link.js` and `scripts/vite-relay.mjs` stay unchanged):
+- phone → screen: `start {}`, `answer { guess: 'higher'|'lower' }` or `answer { year }`, `choice { action: 'next'|'explore'|'again' }`
+- screen → phone: `state { screen, round: { index, total, chapter, type, prompt, known, hiddenLabel, from, to }, result, score, streak }`
+
+### Other files
+
+- `index.html`, `src/style.css`: replace the game HUD markup (`#g-hud`: chapter header, two-card question area with buttons, year display, progress strip) and drop the timer/taps styles. The lobby keeps the QR code and the firewall hint; the bloc buttons become a single "Start on this screen" button.
+- `src/phone/phone.css`: Higher/Lower buttons (green/red, full width) and the year slider.
+- `PLAN.md` (repo copy): mark M1–M4 done, replace §7/§8 with this design, update the milestones.
+- `concepts/README.md`: add the change from the v2 tapping game to the Higher/Lower story quiz, with the reason (tapping couldn't keep up). This is material for the video's reflection.
+- `README.md`, `CLAUDE.md`: update the game description and the controls.
+
+### Milestones (today 2026-11-11 or later; video due 2026-11-29)
+
+| # | Work | Done when |
+|---|---|---|
+| M5 | Quiz data, rules and tests, game rewrite, phone views | A full 10-round run on phone and on the screen alone; `npm test` green |
+| M6 | WebXR (unchanged from the old plan) | Globe viewable and rotatable in the Immersive Web Emulator |
+| M7 | Docs (README, CLAUDE.md, concepts note), record the video | Video uploaded |
+
+### Verification
+
+1. `npm run prep-data`: the quiz assertions pass, and `launches.json` has `quiz.length === 10` with the answers from the table.
+2. `npm test`: covers HL correctness (including the failure-rate direction), `yearPoints` (exact = 100, off by 2 = 50, off by 4 or more = 0) and streak handling.
+3. Playwright against `npm run dev` with a screen page and a phone page:
+   - play all 10 rounds with a mix of right and wrong answers
+   - check the score/streak text, the reveal counters reaching the hidden value, and that the year chart marks both years
+   - check that the finale shows 23 open grid cells and the trust card, and that the phone switches to explore and gets a mirrored card
+4. Screen-only run with the keyboard (↑/↓, ←/→, Enter) on the production preview; the lobby still shows the `npm run dev` note there.
+5. Screenshots of a question, a reveal mid-climb, a result and the summary, checked by eye.
+6. On a real phone over the hotspot (the user tests this): the buttons respond right away and the slider is easy to set.
+
+
+---
+
+## Original plan (M1–M4, done)
+
+> Implemented and pushed. **§7 (tapping game) and §8 (phone page) are superseded** by the Higher/Lower quiz above; §6 (phone link), §9 (audio) and the explore/scene sections still describe the code. §10 (WebXR) is now milestone M6.
+
+### Context
 
 The team submitted concept v1 on 2026-10-07 (`concepts/v1_2026-10-07_submitted/`). Since then, the v2 concept "Orbit of History" (`concepts/v2_2026-11-11_game-mode/…_fixed.pdf`) adds a smartphone guessing game in front of free exploration. The prototype (`src/main.js`, about 210 lines) has only a globe with a graticule, launch points, a year slider, country and failures-only filters, and site hover tooltips. The video (due **2026-11-29**) needs a working demo of everything in v2. This plan specifies every feature well enough to implement it step by step.
 
@@ -11,7 +130,7 @@ The team submitted concept v1 on 2026-10-07 (`concepts/v1_2026-10-07_submitted/`
 - USSR and Russia are merged into one bloc, "USSR/Russia", giving 7 blocs: USSR/Russia, USA, China, Europe, Japan, India, Other.
 - Statements are always framed as "according to the dataset" (the data is partly synthetic, see CLAUDE.md).
 
-## Target file layout
+### Target file layout
 
 ```
 index.html                 big screen (start screen, game HUD, explore HUD)
@@ -49,7 +168,7 @@ New dependencies (install with exact versions, `npm i -E`): `qrcode` (QR on the 
 
 ---
 
-## §0 Setup
+### §0 Setup
 
 1. `package.json` scripts: `"dev": "npm run prep-data && vite"`, add `"test": "node --test test/"`.
 2. `vite.config.js`:
@@ -59,7 +178,7 @@ New dependencies (install with exact versions, `npm i -E`): `qrcode` (QR on the 
    - Keep `build.target: 'es2022'`.
 3. Update CLAUDE.md "Requires Node 20". The machine runs Node 24.22.1, and Vite 6 works on both, so write "Node 20+".
 
-## §1 Data layer: `scripts/prep-data.mjs`
+### §1 Data layer: `scripts/prep-data.mjs`
 
 Keep the existing structure (column-wise launches, `cats` lookups, site index join, orphan check). Changes:
 
@@ -103,7 +222,7 @@ Reference values: launch counts and failure rates were counted from `launches.cs
 
 Output: still one file, `public/data/launches.json`.
 
-## §2 Refactor `src/main.js` into modules (no behaviour change first)
+### §2 Refactor `src/main.js` into modules (no behaviour change first)
 
 Move the existing code without changing what it does, then commit:
 - `latLonToVec3` (main.js:7) → `src/scene/globe.js` (exported).
@@ -116,7 +235,7 @@ Move the existing code without changing what it does, then commit:
 
 `main.js` keeps the render loop and a `modes` router. Check by running `npm run dev`: it should look identical to before.
 
-## §3 Globe and visual encoding
+### §3 Globe and visual encoding
 
 **Globe** (`globe.js`): keep the dark sphere. Draw the coastlines as `LineSegments` at R·1.001 in a muted blue, and fade the graticule to 30% opacity. Add an atmosphere rim: a back-side sphere at R·1.04 with a fresnel shader (additive, light blue). No texture files.
 
@@ -150,7 +269,7 @@ Move the existing code without changing what it does, then commit:
 
 **Playback driver** (shared by explore and the game): continuous `uTimeY`. Each frame, walk a pointer through the sorted launches. For every launch with `aT` ≤ `uTimeY` that passes the filter, call `rockets.fire(...)`. When more than 60 launches fall in one frame (fast scrubbing), skip the rockets and only show the points.
 
-## §4 Explore mode
+### §4 Explore mode
 
 **Layout** (`index.html` plus `style.css`). Top-left panel: title, data notice button ⓘ, filters. Bottom: full-width timeline. Right: detail card (slides in). Top-right toggles: Heatmap, Orbit shells, Labels, "Play game". Panels become semi-transparent while playback runs.
 
@@ -180,12 +299,12 @@ Each change updates the uniform masks and recomputes the stats line ("1,234 laun
 
 **Data notice**: shown once on first entry (and through ⓘ). Text: "This dataset is partly synthetic (e.g. a crewed Juno I in 1988). Numbers describe the dataset, not verified history. Launch cost is missing for 64% of launches and is not used."
 
-## §5 Story elements shared by both modes
+### §5 Story elements shared by both modes
 
 - Chapter markers on the timeline show the level title plus its insight string on hover.
 - **Finale** (end of the game, or "Story finale" in explore): the camera pulls back to distance 6 over 4 s while all launches up to 2024 are visible. Then the card from the concept appears: **"How much should you trust this dataset?"** It lists the 3 data-quality caveats and has a button to enter explore mode.
 
-## §6 Phone link: `scripts/vite-relay.mjs` and `src/net/link.js`
+### §6 Phone link: `scripts/vite-relay.mjs` and `src/net/link.js`
 
 **Plugin** `swdRelay()`, inside `configureServer(server)`:
 - `server.middlewares.use('/__swd/info', …)` returns `{ urls: ['http://<lan-ip>:<port>/phone.html'] }` from `os.networkInterfaces()` (IPv4, non-internal) and `server.httpServer.address().port`.
@@ -213,7 +332,7 @@ Each change updates the uniform masks and recomputes the stats line ("1,234 laun
 
 **Network note for the video**: university Wi-Fi may block device-to-device traffic. Use the laptop's hotspot, or the phone's hotspot with the laptop joined to it. Fallback: open `phone.html?room=XXXX` in a second browser window on the laptop. That uses the same code path, and the space bar works too.
 
-## §7 Game mode: `src/game/*`
+### §7 Game mode: `src/game/*`
 
 **rules.js** (pure, unit-tested):
 - `tolerance(targetTaps) = max(2, round(0.25*targetTaps))`
@@ -239,7 +358,7 @@ Each change updates the uniform masks and recomputes the stats line ("1,234 laun
 
 **Single player**: one phone per room. A second phone joining gets "Game in progress" and can watch the results.
 
-## §8 Phone page: `phone.html`, `src/phone/*`
+### §8 Phone page: `phone.html`, `src/phone/*`
 
 Mobile-first, full screen, no scrolling, large touch targets. It reads `room` from the URL; if missing, it shows an input for the 4-letter code.
 
@@ -254,7 +373,7 @@ Screens, driven by `state.screen`:
 
 Add `touch-action: manipulation` and `user-select: none` so fast taps don't zoom or select text. Vibration works on Android Chrome only, not on iOS; the UI does not depend on it. Reconnect: on status loss, show a banner and resend `join` when the connection is back. The screen then sends the current `state`.
 
-## §9 Audio: `src/audio.js`
+### §9 Audio: `src/audio.js`
 
 All sounds are synthesized with WebAudio, no files:
 - `launch()`: filtered noise sweep, 0.6 s.
@@ -265,7 +384,7 @@ All sounds are synthesized with WebAudio, no files:
 
 Master gain with a mute toggle in the HUD. Limit to 12 simultaneous voices, so 150 taps don't clip.
 
-## §10 WebXR (last): `src/scene/xr.js`
+### §10 WebXR (last): `src/scene/xr.js`
 
 - `renderer.xr.enabled = true`, and add `VRButton` from `three/examples/jsm/webxr/VRButton.js` to the top-right toggles.
 - In XR, put the globe group in front of the user at 1.2 m height, with scale 0.25 (globe about 0.5 m across).
@@ -274,13 +393,13 @@ Master gain with a mute toggle in the HUD. Limit to 12 simultaneous voices, so 1
 - HUD panels are not available in XR. Filters keep their last values from explore mode.
 - Test with the "Immersive Web Emulator" browser extension (local, no headset). WebXR needs a secure context, so the emulator test uses `http://localhost`, which counts as secure. A real headset over the LAN would need HTTPS, which is out of scope.
 
-## §11 Docs to update when done
+### §11 Docs to update when done
 
 - `README.md`: modes, how to run the demo (`npm run dev`, hotspot tip, phone fallback), the new scripts.
 - `CLAUDE.md`: code layout (new modules), Node 20+, the relay plugin, the game rules.
 - `concepts/README.md`: note the balancing change (±2-tap minimum, empty-level skip) and the dropped separate relay server, as material for the 2-minute reflection on the 07.10 plan.
 
-## Order and milestones (today 2026-11-11, video due 2026-11-29)
+### Order and milestones (today 2026-11-11, video due 2026-11-29)
 
 | # | Days | Work | Done when |
 |---|---|---|---|
@@ -293,7 +412,7 @@ Master gain with a mute toggle in the HUD. Limit to 12 simultaneous voices, so 1
 
 If time runs short, cut from the end: WebXR first, then clusters, then audio polish. The game loop and explore mode are the core.
 
-## Verification
+### Verification
 
 1. `npm run prep-data`: assertions pass; spot-check `launches.json` → `game[0][1].launches === 1499`, `game[2][0].launches === 0`.
 2. `npm test`: rules.js cases include tolerance(0)=2, tolerance(150)=38 (round(37.5)), tolerance(6)=2; withinWindow(2, 0) is true and withinWindow(3, 0) is false, though empty levels are skipped anyway; accuracy(92,150)≈0.61.

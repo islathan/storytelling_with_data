@@ -4,7 +4,7 @@ Immersive, interactive 3D visualization of the [Space Missions and 7500 Launches
 
 All 7,500 launches fly as rockets from their launch sites on a globe into orbit. The app has two modes:
 
-- **Game:** connect a phone, pick a country and guess in four eras how many rockets it launched by tapping (1 tap = 10 launches). Then the real launches play out and you see how close you were.
+- **Game:** a Higher/Lower quiz in 10 rounds through the four chapters of spaceflight history. Each round shows a known card ("USA, 1957–1969: 318 launches") and a hidden one; you answer Higher or Lower on your phone (or pick a year in two rounds), and the globe reveals the answer with the real launches.
 - **Explore:** timeline playback, filters (country, outcome, orbit, mission type, era), detail cards for sites and launches, a heatmap of launch activity and site clusters.
 
 The concepts are in `concepts/`, the implementation plan in `PLAN.md`.
@@ -26,7 +26,7 @@ Then open the URL Vite prints. The app starts on the game's start screen; choose
 | `npm run build` | Prepares the data and builds to `dist/` |
 | `npm run preview` | Serves the production build (no phone play, see below) |
 | `npm run prep-data` | Regenerates `public/data/launches.json` from the CSVs |
-| `npm test` | Runs the unit tests for the game rules |
+| `npm test` | Runs the unit tests for the quiz rules |
 
 ## Playing with a phone
 
@@ -42,12 +42,12 @@ The phone talks to the laptop through the Vite dev server, so phone play only wo
    Close it again when you are done: `sudo ufw delete allow 5173/tcp`. If Vite picked another port (e.g. 5174 because 5173 was busy), use that one; the lobby shows the right command.
 3. Run `npm run dev`, click **Play with your phone** and scan the QR code. Or open the URL shown under the QR code and enter the 4-letter room code.
 
-Without a phone, the game also works on the laptop alone: pick a country with the mouse, press **Space** to launch, **Enter** to continue and **Esc** to go to explore mode. For testing, `phone.html?room=CODE` can also be opened in a second browser window on the laptop.
+Without a phone, the game also works on the laptop alone: click **Start on this screen**, then **↑/↓** (or H/L) for higher/lower, **←/→** to pick a year, **Enter** to lock in or continue and **Esc** to go to explore mode. For testing, `phone.html?room=CODE` can also be opened in a second browser window on the laptop.
 
 ## Project layout
 
 - `Space_Missions_and_Launches_1957_to_2024/`: raw CSV data
-- `scripts/prep-data.mjs`: converts the CSVs to one compact JSON file (game targets, story figures, coastlines included)
+- `scripts/prep-data.mjs`: converts the CSVs to one compact JSON file (quiz rounds, story figures, coastlines included)
 - `scripts/vite-relay.mjs`: Vite plugin that relays messages between big screen and phone
 - `src/main.js`: boot and render loop; `src/scene/*`: globe, launch points, rockets, sites, heatmap
 - `src/explore/*`: explore mode (timeline, filters, detail cards); `src/game/*`: game mode and rules

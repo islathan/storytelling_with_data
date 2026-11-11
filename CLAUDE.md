@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (milestones M1–M6, video due 2026-11-29). No linter; unit tests only for pure game rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). Blender models, if any, would be exported as glTF/GLB.
+Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (M1–M4 done, M5 = Higher/Lower quiz, then WebXR and docs; video due 2026-11-29). No linter; unit tests only for the pure quiz rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). Blender models, if any, would be exported as glTF/GLB.
 
 ## Commands
 
@@ -18,14 +18,14 @@ Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementatio
 
 ## Code layout
 
-- `scripts/prep-data.mjs` turns the CSVs into one compact JSON file (schema in `PLAN.md` §1). Launches are sorted by time and stored column-wise; categorical columns are indices into `cats`; `site`/`rocket` are indices into `sites`/`rockets`; `bloc` merges USSR+Russia (7 blocs). It also precomputes game targets per bloc and level, story insights, yearly series and coastlines, and throws if the data or the concept's quoted figures stop matching.
+- `scripts/prep-data.mjs` turns the CSVs into one compact JSON file (schema in `PLAN.md` §1). Launches are sorted by time and stored column-wise; categorical columns are indices into `cats`; `site`/`rocket` are indices into `sites`/`rockets`; `bloc` merges USSR+Russia (7 blocs). It also precomputes the 10 quiz rounds (`QUIZ` spec → values, answers, `match` filters for the reveal), the 7×4 bloc×era grid, story insights, yearly series and coastlines, and throws if the data, the concept's quoted figures or any quiz answer stop matching.
 - `src/main.js` only boots: loads data (`src/data.js`), builds the scene from `src/scene/*` and runs the render loop. Uses top-level `await`, which is why `vite.config.js` sets `build.target` to `es2022`. `window.swd` exposes data, view, playback etc. for console debugging and Playwright checks.
 - `src/data.js` derives per-launch values on load: fractional year `tY`, resting position `rest` (shell point for successes, red ground mark near the site for failures), pad position `surface`, time-sorted `order`. It also holds `ORBIT_RADIUS` (not to scale) and `passesFilter`, which must stay in sync with the point shader.
 - `src/scene/launches.js`: all launch points; time, travel delay and filter bitmasks are uniforms (three r170 compiles ShaderMaterial as GLSL ES 3.00, so `int` bit ops work). `src/scene/rockets.js`: GPU ring buffer of 1,024 rockets with trails, motion computed in the vertex shader from the fire time. `src/explore/playback.js`: continuous time, fires rockets as time passes; shared with the game.
 - `src/explore/explore.js` + `cards.js`: filters, timeline with chapter bands, stats line, site/launch detail cards, click picking (sites by ray distance, launches by screen-space nearest point with globe occlusion).
-- `src/game/rules.js` holds the pure game rules (tolerance ±25% but at least ±2 taps, accuracy, empty-level skip), tested in `test/rules.test.mjs`. `prep-data.mjs` uses the same tolerance formula.
+- `src/game/rules.js` holds the pure quiz rules (higher/lower check, year points 100 − 25·|off|, ±1 year counts as correct, +50 streak bonus), tested in `test/rules.test.mjs`.
 - Phone link: `scripts/vite-relay.mjs` is a Vite plugin that relays `swd:*` custom events between the screen and phones over Vite's own WebSocket (rooms with 4-letter codes, 2 s pings, 6 s timeout) and serves `/__swd/info` (LAN URLs for the QR). `src/net/link.js` wraps `import.meta.hot` on both pages and is a stub in production builds. No separate backend.
-- `src/game/game.js`: game state machine (START → LOBBY → INTRO → PLAY → REVEAL → RESULT → … → FINALE → explore), driven by phone messages or mouse/Space/Enter/Esc on the big screen. Empty levels use phase EMPTY. `grid.js` renders the 7×4 unlock grid. `phone.html` + `src/phone/*` is the controller; it only renders the screen's `state` messages.
+- `src/game/game.js`: Higher/Lower quiz state machine (START → LOBBY → QUESTION → REVEAL → RESULT → … → SUMMARY → FINALE → explore), driven by phone messages or ↑/↓, ←/→, Enter, Esc on the big screen. The HL reveal replays only the hidden card's launches (`match`) while its counter climbs against the known value; year rounds scrub the timeline and draw an SVG chart. `grid.js` renders the 7×4 space-race grid in the finale. `phone.html` + `src/phone/*` is the controller; it only renders the screen's `state` messages.
 - `src/scene/heatmap.js`: surface heat from per-site launch counts in a 5-year window (Gaussian per site in the fragment shader); `src/scene/sites.js` merges sites within 3° into clusters when the camera is farther than 3.0. Both get their counts from the single pass in `explore.js` `updateStats()`. `src/audio.js`: synthesized WebAudio effects hooked to `rockets.onFire` and game events; M mutes.
 - Modes: the app opens on the game start screen; `body.mode-game` / `body.mode-explore` switch which HUD is visible. `explore.enter()` / `leave()` restore explore filters and pause playback.
 - `index.html` and `src/style.css` hold the HUD: filter panel, toggles, detail card, timeline, data notice dialog.
@@ -35,7 +35,7 @@ Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementatio
 Course "Storytelling with Data" (FHV, WiSe 2026, Dr. Peter Hoffmann). Team of 2. Brief is in `swd-ws2026-formales.pdf` (German). The task is a concept plus a mock-up/prototype for an **immersive, interactive visualization** of one dataset. This project uses Dataset 1, the space missions data. Only a subset of the data is required.
 
 Deliverables:
-- Concepts live in `concepts/` (see `concepts/README.md`): `v1_2026-10-07_submitted/` is the submitted concept, `v2_2026-11-11_game-mode/` ("Orbit of History", adds a phone game mode) is the current plan.
+- Concepts live in `concepts/` (see `concepts/README.md`): `v1_2026-10-07_submitted/` is the submitted concept, `v2_2026-11-11_game-mode/` ("Orbit of History", adds a phone game mode) is the current concept, with its tapping game since replaced by a Higher/Lower quiz (see `concepts/README.md`).
 - **Written concept, due 2026-10-07 23:59** (ILIAS upload), about 3–5 pages plus formal pages. It covers the dataset and its preparation, the chosen visualization metaphor, and the planned interactions (sketched mock-up).
 - **Video presentation, due 2026-11-29**, about 10 min (mock-up description and demo) plus 2 min reflecting on the 07.10 plan.
 

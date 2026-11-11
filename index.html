@@ -97,6 +97,9 @@
           </div>
         </div>
         <p id="lobby-status"></p>
+        <p id="lobby-hint" class="muted small">Phone can't open the page? Both devices must be on the same network (a phone hotspot works),
+          and the laptop's firewall must allow the port: <code>sudo ufw allow <span class="lobby-port">5173</span>/tcp</code>
+          (close it again with <code>sudo ufw delete allow <span class="lobby-port">5173</span>/tcp</code>).</p>
         <div id="lobby-blocs" class="bloc-buttons"></div>
         <button id="lobby-back">Back to explore</button>
       </section>

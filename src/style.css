@@ -168,3 +168,4 @@ body.mode-game .cluster-label { display: none; }
 #sound { position: fixed; right: 16px; bottom: 92px; z-index: 6; }
 #sound.off { opacity: 0.45; text-decoration: line-through; }
 body.mode-game #sound { bottom: 16px; }
+#lobby-hint { max-width: 560px; margin: 0; line-height: 1.6; }

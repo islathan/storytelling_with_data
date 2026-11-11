@@ -110,6 +110,8 @@ export function createGame({ data, view, launches, rockets, playback, link, audi
     show('lobby', true);
     setPhase('LOBBY');
     renderLobby();
+    // The firewall hint names the port this dev server actually runs on (Vite may pick 5174 etc.).
+    document.querySelectorAll('.lobby-port').forEach((el) => (el.textContent = location.port || '80'));
     if (!link.available) {
       $('qr-box').innerHTML = '<p class="muted">Phone play needs <code>npm run dev</code>. Pick a country here and use Space to launch.</p>';
       return;

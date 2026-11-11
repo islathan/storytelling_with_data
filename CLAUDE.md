@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Early prototype: Vite + Three.js (vanilla JS, no framework). No linter or tests yet. Requires Node 20 (Vite is pinned to 6.x for that reason). Blender models, if any, would be exported as glTF/GLB.
+Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (milestones M1–M6, video due 2026-11-29). No linter; unit tests only for pure game rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). Blender models, if any, would be exported as glTF/GLB.
 
 ## Commands
 
@@ -12,13 +12,16 @@ Early prototype: Vite + Three.js (vanilla JS, no framework). No linter or tests 
 - `npm run dev`: runs `prep-data`, then starts the Vite dev server
 - `npm run build`: runs `prep-data`, then builds to `dist/`
 - `npm run prep-data`: regenerates `public/data/launches.json` from the CSVs
+- `npm test`: runs `node --test` on `test/**/*.test.mjs`
 
 `public/data/` is generated and gitignored. If the app 404s on `/data/launches.json`, run `prep-data`.
 
 ## Code layout
 
-- `scripts/prep-data.mjs` turns the CSVs into one compact JSON file. Launches are stored column-wise, categorical columns as indices into `cats` lookup tables, and `launches.site` is already resolved to an index into `sites`.
-- `src/main.js` is the whole scene. It builds a globe with a graticule (no Earth texture yet), one `Points` object for all 7500 launches, and separate pickable site marker meshes. Filtering (year, country, failures-only) is done in the point shader via uniforms, so the JS side only sets uniforms and recomputes the HUD stats. It uses top-level `await` to load data, which is why `vite.config.js` sets `build.target` to `es2022`.
+- `scripts/prep-data.mjs` turns the CSVs into one compact JSON file (schema in `PLAN.md` §1). Launches are sorted by time and stored column-wise; categorical columns are indices into `cats`; `site`/`rocket` are indices into `sites`/`rockets`; `bloc` merges USSR+Russia (7 blocs). It also precomputes game targets per bloc and level, story insights, yearly series and coastlines, and throws if the data or the concept's quoted figures stop matching.
+- `src/main.js` only boots: loads data (`src/data.js`), builds the scene from `src/scene/*` (camera/controls, globe with coastlines and atmosphere, launch points, site markers) and runs the render loop. Uses top-level `await`, which is why `vite.config.js` sets `build.target` to `es2022`.
+- Filtering is done in the point shader via uniforms (`src/scene/launches.js`), so the JS side only sets uniforms and recomputes the HUD stats (`src/explore/explore.js`).
+- `src/game/rules.js` holds the pure game rules (tolerance ±25% but at least ±2 taps, accuracy, empty-level skip), tested in `test/rules.test.mjs`. `prep-data.mjs` uses the same tolerance formula.
 - `index.html` and `src/style.css` hold the HUD (timeline, play button, filters).
 
 ## Context: university assignment

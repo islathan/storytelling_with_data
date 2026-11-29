@@ -33,6 +33,7 @@ UI changes were checked with puppeteer-core driving the system Chrome (SwiftShad
 - `src/explore/explore.js` + `cards.js`: filters, timeline with chapter bands, stats line, site/launch detail cards, click picking (sites by ray distance, launches by screen-space nearest point with globe occlusion). Site markers are only visible in explore.
 - `src/scene/heatmap.js`: surface heat from per-site launch counts in a 5-year window; `src/scene/sites.js` merges sites within 3° into clusters when the camera is farther than 3.0. Both get their counts from `explore.js` `updateStats()`. `src/audio.js`: all sound is synthesized (no files): ambience of brown-noise wind, a slow pad, random telemetry pings and a generated convolution reverb; rockets are brown-noise rumbles panned randomly, failures a low boom. Muted by default (choice stored in `swd-muted`), fades in and out; M toggles. `src/explore/linechart.js`: the Explore *Trends* chart (launches per year per bloc for the current filters, recomputed in `explore.js` `updateTrends()` on filter change, cursor at the playback year).
 - `src/lib/colors.js` (bloc palette, failure red, heat ramp, `colorizeBlocs()` for story text), `src/lib/histogram.js` (stacked per-year bars, used by explore and the game), `src/lib/rng.js` (seeded RNG, string hash). `scripts/fix-concept-v2-pdf.py` (PyMuPDF) produced the fixed v2 concept PDF; it is not part of the app.
+- Design system (`src/style.css` header): ink/paper with one accent `--accent`, `--serif` Instrument Serif (headlines, big numbers), `--mono` JetBrains Mono (labels, data), `--sans` Inter Tight (text); square corners and hairlines, no UI gradients/glows. Scene colors in shaders are linear (the output pass converts to sRGB, lifting darks), so keep dark shader values tiny; the clear color is pure black.
 - `index.html` and `src/style.css` hold the loader, nav, Story HUD, game screens, explore HUD, About dialog and toast. Body classes `mode-intro` / `mode-game` / `mode-explore` and `data-phase` (game) switch what is visible; layouts change at 860 px for phones.
 
 ## Context: university assignment
@@ -72,4 +73,4 @@ Caveats to keep in mind when telling stories:
 
 - Launch sites have real lat/lon, so the globe with sites as anchors is the spatial base. Time (1957–2024, via `year`) is the animation and filter axis.
 - Keep the data layer separate from rendering. Extend `prep-data.mjs` when a view needs new fields.
-- Everything runs locally: no CDN fetches at runtime (fonts come from `@fontsource-variable/*` and are bundled). The site must work as a static build.
+- Everything runs locally: no CDN fetches at runtime (fonts come from `@fontsource/*` packages and are bundled). The site must work as a static build.

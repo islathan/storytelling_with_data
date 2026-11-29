@@ -9,7 +9,7 @@ const LABELS = [['LEO · ISS · SSO', ORBIT_RADIUS.ISS], ['MEO', ORBIT_RADIUS.ME
 
 export function createShells() {
   const group = new THREE.Group();
-  const mat = new THREE.LineBasicMaterial({ color: 0x5c7cfa, transparent: true, opacity: 0.18 });
+  const mat = new THREE.LineBasicMaterial({ color: 0xecebe6, transparent: true, opacity: 0.04 });
   for (const [name, r] of Object.entries(ORBIT_RADIUS)) {
     if (ESCAPE_ORBITS.has(name)) continue;
     const pts = [];

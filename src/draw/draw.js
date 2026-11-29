@@ -166,27 +166,26 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     c.width = 1200;
     c.height = 630;
     const g = c.getContext('2d');
-    const bg = g.createRadialGradient(900, 120, 50, 700, 300, 900);
-    bg.addColorStop(0, '#16264d');
-    bg.addColorStop(1, '#02040a');
-    g.fillStyle = bg;
+    const INK = '#060607', PAPER = '#ecebe6', MUTED = '#84827c', ACCENT = '#ff5b22', LINE = 'rgba(236,235,230,0.14)';
+    const MONO = '"JetBrains Mono Variable", monospace', SERIF = '"Instrument Serif", serif';
+    g.fillStyle = INK;
     g.fillRect(0, 0, 1200, 630);
-    for (let k = 0; k < 220; k++) { // stars
-      g.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`;
-      g.fillRect(Math.random() * 1200, Math.random() * 630, 1.5, 1.5);
-    }
-    g.fillStyle = '#8d9bbb';
-    g.font = '600 20px "Inter Variable", sans-serif';
-    g.fillText('ORBIT OF HISTORY · DRAW THE SPACE RACE', 60, 74);
-    g.fillStyle = '#ffffff';
-    g.font = '600 96px "Space Grotesk Variable", sans-serif';
-    g.fillText(pct(total(s.scores)), 60, 190);
-    g.font = '500 34px "Space Grotesk Variable", sans-serif';
-    g.fillStyle = '#ffd27a';
-    g.fillText(rank(total(s.scores)), 60, 240);
-    g.fillStyle = '#c3cee8';
-    g.font = '400 24px "Inter Variable", sans-serif';
-    g.fillText('How well do you know the space race?', 60, 285);
+    g.strokeStyle = LINE;
+    g.lineWidth = 1;
+    const rule = (y) => { g.beginPath(); g.moveTo(60, y + 0.5); g.lineTo(1140, y + 0.5); g.stroke(); };
+    g.fillStyle = MUTED;
+    g.font = `500 15px ${MONO}`;
+    g.fillText('ORBIT OF HISTORY — DRAW THE SPACE RACE', 60, 64);
+    rule(84);
+    g.fillStyle = PAPER;
+    g.font = `400 132px ${SERIF}`;
+    g.fillText(pct(total(s.scores)), 56, 214);
+    g.fillStyle = ACCENT;
+    g.font = `italic 400 40px ${SERIF}`;
+    g.fillText(rank(total(s.scores)), 60, 262);
+    g.fillStyle = MUTED;
+    g.font = `400 15px ${MONO}`;
+    g.fillText('HOW WELL DO YOU KNOW THE SPACE RACE?', 60, 296);
     // four mini charts
     rounds.forEach((r, i) => {
       const x0 = 60 + (i % 2) * 560, y0 = 330 + Math.floor(i / 2) * 140, w = 520, h = 100;
@@ -194,30 +193,36 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
       const N = r.truth.length;
       const px = (k) => ix + (k / (N - 1)) * iw;
       const py = (v) => iy + ih - (Math.min(v, r.yMax) / r.yMax) * ih;
-      g.strokeStyle = 'rgba(255,255,255,0.08)';
-      g.strokeRect(x0, y0, w, h);
-      g.lineWidth = 3;
-      g.strokeStyle = '#ffb36b';
+      g.strokeStyle = LINE;
+      g.lineWidth = 1;
+      g.strokeRect(x0 + 0.5, y0 + 0.5, w, h);
+      g.lineWidth = 2.5;
+      g.strokeStyle = ACCENT;
       g.beginPath();
       r.truth.forEach((v, k) => (k ? g.lineTo(px(k), py(v)) : g.moveTo(px(k), py(v))));
       g.stroke();
       const guess = s.guesses[i];
       if (guess) {
-        g.strokeStyle = '#ffffff';
+        g.strokeStyle = PAPER;
         g.beginPath();
         g.moveTo(px(chart.start - 1), py(r.truth[chart.start - 1]));
         for (let k = chart.start; k < N; k++) if (guess[k] !== null) g.lineTo(px(k), py(guess[k]));
         g.stroke();
       }
-      g.fillStyle = '#e9eefb';
-      g.font = '600 18px "Inter Variable", sans-serif';
-      g.fillText(`${r.short}  ${guess ? pct(s.scores[i]) : 'skipped'}`, x0 + 10, y0 + 26);
+      g.fillStyle = MUTED;
+      g.font = `400 14px ${MONO}`;
+      g.fillText(r.short.toUpperCase(), x0 + 12, y0 + 24);
+      g.fillStyle = PAPER;
+      g.font = `400 26px ${SERIF}`;
+      g.textAlign = 'right';
+      g.fillText(guess ? pct(s.scores[i]) : '—', x0 + w - 12, y0 + 28);
+      g.textAlign = 'left';
     });
-    g.fillStyle = '#8d9bbb';
-    g.font = '400 18px "Inter Variable", sans-serif';
-    g.fillText('white: my guess   orange: the data', 60, 612);
+    g.fillStyle = MUTED;
+    g.font = `400 14px ${MONO}`;
+    g.fillText('WHITE — MY GUESS   ORANGE — WHAT HAPPENED', 60, 606);
     g.textAlign = 'right';
-    g.fillText(url().replace(/^https?:\/\//, ''), 1140, 612);
+    g.fillText(url().replace(/^https?:\/\//, '').toUpperCase(), 1140, 606);
     return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
   }
 

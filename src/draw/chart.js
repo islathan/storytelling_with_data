@@ -89,8 +89,9 @@ export function createChart(svg, data, { onDraw = () => {}, onYear = () => {} } 
       const mx = x(miss);
       out += `<line class="miss" x1="${mx}" x2="${mx}" y1="${y(g)}" y2="${y(v)}"/>`;
       const ly = Math.max(M.t + 12, Math.min(y(g), y(v)) - 10);
-      const right = mx > W * 0.7;
-      out += `<text class="miss-label" x="${mx + (right ? -8 : 8)}" y="${ly}" text-anchor="${right ? 'end' : 'start'}">Biggest miss · ${data.years[miss]}: you ${fmt(g)}, data ${fmt(v)}</text>`;
+      const right = mx > W * (W < 560 ? 0.5 : 0.7);
+      const label = W < 560 ? `Miss ${data.years[miss]}: ${fmt(g)} vs ${fmt(v)}` : `Biggest miss · ${data.years[miss]}: you ${fmt(g)}, data ${fmt(v)}`;
+      out += `<text class="miss-label" x="${mx + (right ? -8 : 8)}" y="${ly}" text-anchor="${right ? 'end' : 'start'}">${label}</text>`;
     }
     svg.innerHTML = out;
   }

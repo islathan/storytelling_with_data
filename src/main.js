@@ -2,8 +2,10 @@
 // Modes: the intro story (#), the game (#play) and explore (#explore), switched by the
 // URL hash so every mode has a shareable link. Uses top-level await, which is why
 // vite.config.js sets build.target to es2022.
-import '@fontsource-variable/inter';
-import '@fontsource-variable/space-grotesk';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource-variable/inter-tight';
+import '@fontsource-variable/jetbrains-mono';
 import { createView } from './scene/camera.js';
 import { createGlobe, createStars } from './scene/globe.js';
 import { createLaunchPoints } from './scene/launches.js';
@@ -51,6 +53,7 @@ rockets.onFire = (r) => audio.rocket(r);
 const syncSound = () => {
   $('sound').classList.toggle('off', audio.muted);
   $('sound').setAttribute('aria-pressed', String(!audio.muted));
+  $('sound-state').textContent = audio.muted ? 'Off' : 'On';
   $('sound').title = audio.muted ? 'Sound on (M)' : 'Sound off (M)';
 };
 const toggleSound = () => { audio.setMuted(!audio.muted); syncSound(); };
@@ -103,6 +106,18 @@ route();
 // Reveal the page once the first frames are drawn.
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
 
+// Camera position as a coordinate readout (bottom right), a small instrument detail.
+const coordsEl = $('coords');
+let coordsFrame = 0;
+function updateCoords() {
+  const p = view.camera.position;
+  const r = p.length();
+  const lat = (Math.asin(p.y / r) * 180) / Math.PI;
+  const lon = ((((Math.atan2(p.z, -p.x) * 180) / Math.PI - 180) % 360) + 540) % 360 - 180;
+  const f = (v, w) => Math.abs(v).toFixed(2).padStart(w, '0');
+  coordsEl.textContent = `${lat >= 0 ? 'N' : 'S'} ${f(lat, 5)}°  ${lon >= 0 ? 'E' : 'W'} ${f(lon, 6)}°  ALT ${r.toFixed(2)} R`;
+}
+
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   const nowMs = performance.now();
@@ -116,6 +131,7 @@ renderer.setAnimationLoop(() => {
   rockets.update(now);
   sites.update(view.camera);
   view.update();
+  if (++coordsFrame % 6 === 0) updateCoords();
   view.render();
 });
 

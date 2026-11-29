@@ -24,7 +24,7 @@ function makeLabel(text, className, position, center = [0, 0.5]) {
 export function createSites(data) {
   const group = new THREE.Group();
   const geo = new THREE.SphereGeometry(1, 12, 12);
-  const mat = new THREE.MeshBasicMaterial({ color: 0x8496c2 }); // not pure white, or bloom turns markers into suns
+  const mat = new THREE.MeshBasicMaterial({ color: 0x9b998f }); // not pure white, or bloom turns markers into suns
   const meshes = data.sites.map((s, i) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.copy(latLonToVec3(s.lat, s.lon, R * 1.003));
@@ -48,7 +48,7 @@ export function createSites(data) {
     const total = members.reduce((s, j) => s + data.sites[j].launches, 0);
     const center = members.reduce((v, j) => v.addScaledVector(meshes[j].position, data.sites[j].launches), new THREE.Vector3())
       .setLength(R * 1.003);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd9c27e }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xcfc8b0 }));
     mesh.position.copy(center);
     mesh.scale.setScalar(markerSize(total) * 1.1);
     mesh.userData.cluster = k;

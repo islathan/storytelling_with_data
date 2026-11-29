@@ -2,6 +2,8 @@
 // A drawn line is an array with one value (or null) per year; `start` is the first
 // year index the player draws, the years before it are given.
 
+export const ANCHOR_YEARS = 5; // 1957–1961 are given, the player draws from 1962 on
+
 /** Centered moving window over `values`; `combine(slice)` reduces each window (ends are truncated). */
 export function rolling(values, window, combine) {
   const h = Math.floor(window / 2);

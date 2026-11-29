@@ -82,9 +82,30 @@
         </ol>
         <div class="cta stack">
           <button id="d-start-btn" class="btn primary big">Start drawing <span aria-hidden="true">→</span></button>
-          <a class="btn ghost" href="#sky">Or guess the year in the daily sky</a>
+          <button id="d-together" class="btn">Play together · phones as drawing pads</button>
+          <a class="link center-link" href="#sky">Or guess the year in the daily sky</a>
         </div>
         <p id="d-best" class="muted" hidden></p>
+      </div>
+
+      <div id="d-lobby" class="sheet center wide" hidden>
+        <p class="eyebrow">Play together — up to 8 phones</p>
+        <h2>Scan to join</h2>
+        <div id="t-box" class="lobby">
+          <canvas id="t-qr" width="200" height="200" aria-label="QR code to join on your phone"></canvas>
+          <div class="lobby-info">
+            <p class="eyebrow">Room code</p>
+            <p id="t-code" class="code">····</p>
+            <p id="t-url" class="lobby-url"></p>
+            <p class="eyebrow players-head">Players <span id="t-count"></span></p>
+            <ul id="t-players" class="team"></ul>
+          </div>
+        </div>
+        <p class="small-note">Everyone draws on their own phone; this screen shows the globe and the reveal. Phones must be on the same network as this computer (a phone hotspot works). Page won't open? Allow the port: <code>sudo ufw allow <span class="lobby-port">5173</span>/tcp</code></p>
+        <div class="cta">
+          <button id="t-start" class="btn primary" disabled>Start the game <span aria-hidden="true">→</span></button>
+          <button id="t-back" class="btn">Back</button>
+        </div>
       </div>
 
       <div id="d-play" hidden>
@@ -99,7 +120,7 @@
             <h2 id="d-question"></h2>
             <p id="d-unit" class="muted"></p>
           </header>
-          <svg id="d-chart" role="img" aria-label="Line chart: draw your guess from 1962 to 2024"></svg>
+          <svg id="d-chart" class="draw-chart" role="img" aria-label="Line chart: draw your guess from 1962 to 2024"></svg>
           <div class="d-legend" aria-hidden="true"><span><i class="you"></i>your guess</span><span><i class="data"></i>the data</span></div>
           <div id="d-actions" class="d-row">
             <button id="d-clear" class="btn ghost small" hidden>Clear</button>
@@ -107,9 +128,14 @@
             <span class="spacer"></span>
             <button id="d-reveal" class="btn primary" disabled>Keep drawing</button>
           </div>
+          <div id="d-team" class="d-row" hidden>
+            <ul id="d-team-list" class="team inline"></ul>
+            <span class="spacer"></span>
+            <button id="d-team-reveal" class="btn primary" disabled>Waiting for lines</button>
+          </div>
           <div id="d-result" class="d-row" hidden aria-live="polite">
             <div class="d-score"><b id="d-pct">0%</b><span id="d-verdict"></span></div>
-            <p id="d-insight"></p>
+            <div class="d-text"><p id="d-insight"></p><ol id="d-board" class="board" hidden></ol></div>
             <button id="d-next" class="btn primary">Next round →</button>
           </div>
         </div>
@@ -121,7 +147,8 @@
         <h2 id="d-sum-rank"></h2>
         <p id="d-sum-best" class="muted"></p>
         <ul id="d-sum-rounds" class="mini-grid"></ul>
-        <p class="muted small-note">White is your guess, orange is what really happened.</p>
+        <ol id="d-sum-board" class="board big" hidden></ol>
+        <p id="d-sum-note" class="muted small-note">White is your guess, orange is what really happened.</p>
         <div class="cta">
           <button id="d-share" class="btn primary">Share result</button>
           <button id="d-save" class="btn ghost">Save image</button>

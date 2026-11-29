@@ -1,0 +1,24 @@
+/* The drawing chart (chart.js), shared by the big screen and the phone. */
+.draw-chart { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; overflow: visible; }
+.draw-chart.drawable { cursor: crosshair; }
+.draw-chart .grid { stroke: var(--line); }
+.draw-chart .tick { fill: var(--muted); font: 400 10px var(--mono); }
+.draw-chart .zone { fill: rgba(236, 235, 230, 0.02); stroke: var(--line); stroke-dasharray: 2 4; }
+.draw-chart.drawable .zone { fill: rgba(236, 235, 230, 0.035); stroke: var(--line-strong); }
+.draw-chart .hint { fill: var(--paper-2); font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; animation: breathe 2.2s ease-in-out infinite; }
+.draw-chart .truth { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.draw-chart .user { fill: none; stroke: var(--paper); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.draw-chart .gap { fill: rgba(255, 91, 34, 0.13); }
+.draw-chart .dot-truth { fill: var(--accent); }
+.draw-chart .dot-user { fill: var(--paper); }
+.draw-chart .pulse { fill: none; stroke: var(--accent); stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: ping 1.6s ease-out infinite; }
+.draw-chart .head-label, .draw-chart .truth-label, .draw-chart .miss-label { font: 500 11px var(--mono); paint-order: stroke; stroke: rgba(6, 6, 7, 0.9); stroke-width: 4px; }
+.draw-chart .head-label { fill: var(--paper); }
+.draw-chart .truth-label { fill: var(--accent); }
+.draw-chart .miss { stroke: var(--paper); stroke-width: 1; stroke-dasharray: 2 3; }
+.draw-chart .miss-label { fill: var(--paper); }
+@keyframes ping { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes breathe { 50% { opacity: 0.4; } }
+.draw-chart .other { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.9; }
+.draw-chart .other-label { font: 500 11px var(--mono); paint-order: stroke; stroke: rgba(6, 6, 7, 0.9); stroke-width: 4px; }
+@media (max-width: 860px) { .draw-chart .hint { font-size: 9.5px; } }

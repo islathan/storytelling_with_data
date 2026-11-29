@@ -20,6 +20,7 @@ import { createIntro } from './intro/intro.js';
 import { createGame } from './game/game.js';
 import { createDraw } from './draw/draw.js';
 import { loadData, createFilter } from './data.js';
+import { connect } from './net/link.js';
 import { BLOC_COLORS, FAIL_COLOR } from './lib/colors.js';
 
 const $ = (id) => document.getElementById(id);
@@ -86,7 +87,9 @@ const playback = createPlayback({ data, launches, rockets, getFilter: () => (cur
 explore = createExplore({ data, view, launches, playback, sites, shells, heatmap });
 const intro = createIntro({ data, view, launches, playback });
 const game = createGame({ data, view, launches, playback, audio, toast });
-const draw = createDraw({ data, view, launches, playback, audio, toast });
+// Phones join "Play together" through the Vite dev server; in a static build this is a stub.
+const link = connect({ role: 'screen' });
+const draw = createDraw({ data, view, launches, playback, audio, toast, link });
 const modes = { intro, draw, game, explore };
 const routes = { '': 'intro', '#play': 'draw', '#sky': 'game', '#explore': 'explore' };
 
@@ -136,4 +139,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Handy for debugging in the browser console and for scripted UI checks.
-Object.assign(window, { swd: { data, view, playback, explore, intro, game, draw, rockets, launches, sites, heatmap, audio } });
+Object.assign(window, { swd: { data, view, playback, explore, intro, game, draw, link, rockets, launches, sites, heatmap, audio } });

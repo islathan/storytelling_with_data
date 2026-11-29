@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#060607" />
+    <title>Orbit of History · Play together</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23060607'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%23ecebe6' stroke-width='3'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='9' fill='none' stroke='%23ecebe6' stroke-width='2' transform='rotate(-20 32 32)'/%3E%3Ccircle cx='55' cy='24' r='4.5' fill='%23ff5b22'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <header class="bar">
+      <span class="brand">Orbit <em>of</em> History</span>
+      <span id="room" class="meta"></span>
+    </header>
+    <div id="banner" hidden>Connection lost · reconnecting</div>
+
+    <main>
+      <section data-view="connecting">
+        <p class="eyebrow">Play together</p>
+        <h1>Connecting…</h1>
+      </section>
+
+      <section data-view="join" hidden>
+        <p class="eyebrow">Play together</p>
+        <h1>Draw the <em>Space Race</em></h1>
+        <p class="lead">Your phone is your drawing pad. The big screen shows the globe.</p>
+        <form id="join-form">
+          <label for="join-name" class="eyebrow">Your name</label>
+          <input id="join-name" maxlength="14" autocomplete="nickname" placeholder="e.g. Lisa" />
+          <div id="code-row">
+            <label for="join-code" class="eyebrow">Room code</label>
+            <input id="join-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" />
+          </div>
+          <button class="btn primary big">Join <span aria-hidden="true">→</span></button>
+        </form>
+        <p id="join-error" class="error" hidden></p>
+      </section>
+
+      <section data-view="lobby" hidden>
+        <p class="eyebrow">You're in</p>
+        <h1 id="lobby-name"></h1>
+        <p class="lead">Waiting for the host to start the game.</p>
+        <p class="eyebrow">Players</p>
+        <ul id="lobby-players" class="team"></ul>
+      </section>
+
+      <section data-view="idle" hidden>
+        <p class="eyebrow">Play together</p>
+        <h1>Hang on</h1>
+        <p class="lead">The big screen isn't running a game together right now. This page updates as soon as it does.</p>
+      </section>
+
+      <section data-view="full" hidden>
+        <p class="eyebrow">Play together</p>
+        <h1>The room is full</h1>
+        <p class="lead">Eight players are already in. Watch the big screen and join the next game.</p>
+      </section>
+
+      <section data-view="draw" class="draw" hidden>
+        <div class="draw-head">
+          <p id="draw-round" class="eyebrow"></p>
+          <h2 id="draw-question"></h2>
+          <p id="draw-unit" class="eyebrow"></p>
+        </div>
+        <svg id="p-chart" class="draw-chart" role="img" aria-label="Draw your guess"></svg>
+        <div class="draw-actions">
+          <button id="draw-clear" class="btn" hidden>Clear</button>
+          <button id="draw-lock" class="btn primary big" disabled>Keep drawing</button>
+        </div>
+      </section>
+
+      <section data-view="locked" hidden>
+        <p class="eyebrow">Locked in</p>
+        <h1>Eyes on the <em>big screen</em></h1>
+        <p class="lead">Waiting for the others.</p>
+        <ul id="locked-players" class="team"></ul>
+      </section>
+
+      <section data-view="reveal" hidden>
+        <p class="eyebrow">Revealing</p>
+        <h1>Here's what <em>really</em> happened</h1>
+        <p class="lead">Watch the big screen.</p>
+      </section>
+
+      <section data-view="result" hidden>
+        <p id="result-round" class="eyebrow"></p>
+        <p class="score"><b id="result-pct"></b><span id="result-rank"></span></p>
+        <div id="result-chart" class="mini"></div>
+        <p class="legend"><span><i class="you"></i>You</span><span><i class="data"></i>What happened</span></p>
+        <p id="result-insight" class="lead small"></p>
+        <p class="muted">Next round starts from the big screen.</p>
+      </section>
+
+      <section data-view="summary" hidden>
+        <p class="eyebrow">Final ranking</p>
+        <p class="score"><b id="sum-place"></b><span id="sum-total"></span></p>
+        <ol id="sum-board" class="board"></ol>
+        <p class="muted">Thanks for playing. The host can start another game.</p>
+      </section>
+    </main>
+
+    <script type="module" src="/src/phone/phone.js"></script>
+  </body>
+</html>

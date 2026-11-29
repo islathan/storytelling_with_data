@@ -4,8 +4,6 @@
 import { createFilter, OUTCOME } from '../data.js';
 import { rolling } from './rules.js';
 
-export const ANCHOR_YEARS = 5; // 1957–1961 are given, the player draws from 1962 on
-
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 

@@ -1,25 +1,33 @@
 // "Draw the Space Race" (the Play mode): four rounds where the player draws what they
 // think happened, then the globe replays history while the real line draws itself over
-// theirs.
+// theirs. "Play together" (together.js) moves the drawing to phones: the big screen shows
+// the question, who has locked in, everyone's lines at the reveal and a leaderboard.
 //
-// Phases: OFF -> START -> DRAW -> REVEAL -> RESULT -> ... -> SUMMARY.
+// Phases: OFF -> START (-> LOBBY) -> DRAW -> REVEAL -> RESULT -> ... -> SUMMARY.
 import { latLonToVec3 } from '../scene/globe.js';
 import { createFilter, passesFilter } from '../data.js';
 import { FLIGHT_S } from '../explore/playback.js';
 import { buildRounds } from './rounds.js';
 import { createChart, miniChart } from './chart.js';
-import { accuracy, biggestMiss, rank, total, pct, shareText } from './rules.js';
+import { accuracy, biggestMiss, rank, total, pct, shareText, ANCHOR_YEARS } from './rules.js';
+import { createTogether } from './together.js';
 
 const $ = (id) => document.getElementById(id);
 const REVEAL_S = 7;
 const COUNT_S = 1;
 const BEST = 'swd-draw-best';
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function createDraw({ data, view, launches, playback, audio, toast }) {
+export function createDraw({ data, view, launches, playback, audio, toast, link }) {
   const rounds = buildRounds(data);
-  const s = { phase: 'OFF', round: 0, scores: [], guesses: [], t0: 0, acc: 0 };
+  const s = { phase: 'OFF', round: 0, scores: [], guesses: [], t0: 0, acc: 0, team: false };
   const R = () => rounds[s.round];
-  const startYear = data.minYear + 5; // first drawn year (rounds.js ANCHOR_YEARS)
+  const startYear = data.minYear + ANCHOR_YEARS; // first drawn year
+  const team = createTogether({
+    link,
+    onChange: () => { if (s.phase === 'LOBBY') team.renderLobby(); if (s.phase === 'DRAW' && s.team) renderTeam(); },
+    onAllLocked: () => { if (s.team && s.phase === 'DRAW') reveal(); },
+  });
 
   const chart = createChart($('d-chart'), data, {
     onDraw: (line) => syncReveal(line),
@@ -31,7 +39,7 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     s.t0 = performance.now() / 1000;
     document.body.dataset.phase = p;
   }
-  const screens = ['d-start', 'd-play', 'd-summary'];
+  const screens = ['d-start', 'd-lobby', 'd-play', 'd-summary'];
   const showOnly = (...ids) => screens.forEach((id) => ($(id).hidden = !ids.includes(id)));
 
   function syncReveal(line) {
@@ -56,7 +64,32 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     showOnly('d-start');
   }
 
+  function openLobby() {
+    setPhase('LOBBY');
+    showOnly('d-lobby');
+    if (!team.available) {
+      $('t-box').innerHTML = '<p class="lead">Play together needs the local dev server: run <code>npm run dev</code> on this computer, then open this page from there.</p>';
+      $('t-start').hidden = true;
+      return;
+    }
+    team.openLobby();
+    $('t-start').focus({ preventScroll: true });
+  }
+
+  function startTogether() {
+    if (!team.online.length) return;
+    s.team = true;
+    team.restart();
+    begin();
+  }
+
   function start() {
+    if (s.team) team.stop();
+    s.team = false;
+    begin();
+  }
+
+  function begin() {
     s.round = 0;
     s.scores = [];
     s.guesses = [];
@@ -79,11 +112,14 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     $('d-question').textContent = r.question;
     $('d-unit').textContent = r.unit;
     $('d-globe').textContent = `Globe: ${r.globe}`;
-    $('d-actions').hidden = false;
     $('d-result').hidden = true;
     chart.setRound(r);
-    chart.setEnabled(true);
-    syncReveal(chart.line);
+    $('d-actions').hidden = s.team;
+    $('d-team').hidden = !s.team;
+    $('d-panel').classList.toggle('team-mode', s.team);
+    chart.setEnabled(!s.team);
+    chart.setHint(s.team ? 'Draw your guess on your phone' : null);
+    if (s.team) { team.startRound(s.round, r, rounds.length, ANCHOR_YEARS, [data.minYear, data.maxYear]); renderTeam(); } else syncReveal(chart.line);
     renderDots();
     showOnly('d-play');
     // The sky as it was when the player takes over, filtered to this round's story.
@@ -94,11 +130,27 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     view.flyTo(latLonToVec3(30, [60, -60, 50, -95][s.round]), { distance: 4.6, ms: 1500 });
   }
 
+  // Who has locked in (together mode).
+  function renderTeam() {
+    $('d-team-list').innerHTML = team.online.map((p) =>
+      `<li class="${p.line ? 'done' : ''}"><i style="background:${p.color}"></i>${esc(p.name)} <span>${p.line ? 'locked in' : 'drawing…'}</span></li>`).join('');
+    const n = team.lockedCount;
+    $('d-team-reveal').disabled = !n;
+    $('d-team-reveal').textContent = n ? `Reveal now (${n}/${team.online.length})` : 'Waiting for lines';
+  }
+
   function reveal(skipped = false) {
     if (s.phase !== 'DRAW') return;
-    if (!skipped && !chart.line.complete) return;
+    if (s.team) {
+      if (!team.lockedCount) return;
+      chart.setOthers(team.lines());
+      chart.setHint(null);
+      s.guesses[s.round] = null;
+      $('d-team').hidden = true;
+      team.reveal();
+    } else if (!skipped && !chart.line.complete) return;
     chart.setEnabled(false);
-    s.guesses[s.round] = skipped ? null : chart.line.values.slice();
+    if (!s.team) s.guesses[s.round] = skipped ? null : chart.line.values.slice();
     $('d-actions').hidden = true;
     audio.reveal();
     const span = data.maxYear + 1 - startYear;
@@ -113,20 +165,31 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     playback.setTravelOverride(null);
     playback.seek(playback.end);
     chart.setTruthUntil(data.years.length - 1);
-    const acc = guess ? accuracy(guess, r.truth, chart.start, r.yMax) : 0;
-    s.acc = guess ? acc : 0; // a skipped round counts as 0
-    if (guess) chart.showMiss(biggestMiss(guess, r.truth, chart.start));
-    s.scores.push(s.acc);
+    const last = s.round === rounds.length - 1;
+    $('d-next').textContent = last ? (s.team ? 'Final ranking' : 'See your results') : 'Next round →';
+    $('d-result').hidden = false;
+    $('d-insight').textContent = r.insight;
+    $('d-board').hidden = !s.team;
+    if (s.team) {
+      const board = team.score(r, chart.start);
+      s.acc = board[0]?.acc ?? 0;
+      s.scores.push(s.acc);
+      $('d-pct').textContent = '0%';
+      $('d-verdict').textContent = board[0] ? `${board[0].name} wins the round` : '';
+      $('d-board').innerHTML = board.map((p, i) =>
+        `<li><span class="pos">${i + 1}</span><i style="background:${p.color}"></i>${esc(p.name)}<b>${p.drew ? pct(p.acc) : '—'}</b></li>`).join('');
+      audio.unlock();
+    } else {
+      const acc = guess ? accuracy(guess, r.truth, chart.start, r.yMax) : 0;
+      s.acc = guess ? acc : 0; // a skipped round counts as 0
+      if (guess) chart.showMiss(biggestMiss(guess, r.truth, chart.start));
+      s.scores.push(s.acc);
+      $('d-pct').textContent = guess ? '0%' : '–';
+      $('d-verdict').textContent = !guess ? 'Skipped' : acc >= 0.85 ? 'Spot on!' : acc >= 0.7 ? 'Pretty close' : acc >= 0.5 ? 'Not bad' : 'History surprised you';
+      (guess && acc >= 0.6 ? audio.unlock : audio.miss)();
+    }
     renderDots();
     setPhase('RESULT');
-
-    const last = s.round === rounds.length - 1;
-    $('d-next').textContent = last ? 'See your results' : 'Next round →';
-    $('d-result').hidden = false;
-    $('d-pct').textContent = guess ? '0%' : '–';
-    $('d-verdict').textContent = !guess ? 'Skipped' : acc >= 0.85 ? 'Spot on!' : acc >= 0.7 ? 'Pretty close' : acc >= 0.5 ? 'Not bad' : 'History surprised you';
-    $('d-insight').textContent = r.insight;
-    (guess && acc >= 0.6 ? audio.unlock : audio.miss)();
     $('d-next').focus({ preventScroll: true });
   }
 
@@ -141,6 +204,21 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     launches.setFilter(createFilter(data));
     playback.seek(playback.end);
     view.flyTo(view.camera.position.clone(), { distance: 5.4, ms: 2200 });
+    for (const id of ['d-sum-rounds', 'd-share', 'd-save']) $(id).hidden = s.team;
+    $('d-sum-board').hidden = !s.team;
+    $('d-sum-note').hidden = s.team;
+    $('d-again').textContent = s.team ? 'Play again together' : 'Play again';
+    if (s.team) {
+      const board = team.finish();
+      $('d-sum-total').textContent = pct(board[0]?.acc ?? 0);
+      $('d-sum-rank').textContent = board[0] ? `${board[0].name} wins` : '';
+      $('d-sum-best').textContent = `${board.length} players · average accuracy over ${rounds.length} rounds`;
+      $('d-sum-board').innerHTML = board.map((p, i) =>
+        `<li><span class="pos">${String(i + 1).padStart(2, '0')}</span><i style="background:${p.color}"></i>${esc(p.name)}<b>${pct(p.acc)}</b></li>`).join('');
+      showOnly('d-summary');
+      $('d-again').focus({ preventScroll: true });
+      return;
+    }
     const t = total(s.scores);
     let best = 0;
     try { best = JSON.parse(localStorage.getItem(BEST)) || 0; } catch { /* storage blocked */ }
@@ -261,7 +339,7 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
       playback.advanceTo(year, now, { filter: (i) => passesFilter(data, f, i) });
       chart.setTruthUntil(year - data.minYear);
       if (p >= 1) result();
-    } else if (s.phase === 'RESULT' && s.guesses[s.round]) {
+    } else if (s.phase === 'RESULT' && (s.team || s.guesses[s.round])) {
       const p = Math.min(1, t / COUNT_S);
       $('d-pct').textContent = pct(s.acc * (1 - (1 - p) ** 3));
     }
@@ -273,13 +351,18 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
   $('d-skip').addEventListener('click', () => reveal(true));
   $('d-clear').addEventListener('click', () => chart.clear());
   $('d-next').addEventListener('click', next);
-  $('d-again').addEventListener('click', start);
+  $('d-again').addEventListener('click', () => (s.team ? startTogether() : start()));
+  $('d-together').addEventListener('click', openLobby);
+  $('t-start').addEventListener('click', startTogether);
+  $('t-back').addEventListener('click', () => { team.stop(); showStart(); });
+  $('d-team-reveal').addEventListener('click', () => reveal());
   $('d-share').addEventListener('click', share);
   $('d-save').addEventListener('click', saveImage);
   addEventListener('keydown', (e) => {
     if (s.phase === 'OFF' || e.repeat || e.target.closest('input, textarea, dialog')) return;
     if (e.code !== 'Enter' || e.target.closest('button, a')) return;
-    if (s.phase === 'DRAW' && chart.line.complete) { e.preventDefault(); reveal(); }
+    if (s.phase === 'LOBBY') { e.preventDefault(); startTogether(); }
+    else if (s.phase === 'DRAW' && (s.team ? team.lockedCount : chart.line.complete)) { e.preventDefault(); reveal(); }
     else if (s.phase === 'RESULT') { e.preventDefault(); next(); }
   });
 
@@ -292,6 +375,8 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
       showStart();
     },
     leave() {
+      if (s.team || s.phase === 'LOBBY') team.stop();
+      s.team = false;
       setPhase('OFF');
       delete document.body.dataset.phase;
       playback.setTravelOverride(null);

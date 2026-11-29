@@ -1,8 +1,7 @@
 // The drawing chart: an SVG line chart over 1957–2024 where the player draws their
 // guess with mouse, pen or finger. The first ANCHOR_YEARS are given; the real line is
 // revealed progressively (setTruthUntil) with the gap between both lines shaded.
-import { fillLine } from './rules.js';
-import { ANCHOR_YEARS } from './rounds.js';
+import { fillLine, ANCHOR_YEARS } from './rules.js';
 
 const M = { l: 46, r: 16, t: 22, b: 28 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -20,6 +19,8 @@ export function createChart(svg, data, { onDraw = () => {}, onYear = () => {} } 
   let drawing = false;
   let prev = null;
   let lastYearTick = -1;
+  let others = []; // other players' lines: { values, color, name } ("Play together")
+  let hint = null; // replaces the drawing hint when the chart isn't drawable here
 
   const x = (i) => M.l + (i / (N - 1)) * (W - M.l - M.r);
   const y = (v) => M.t + (1 - v / round.yMax) * (H - M.t - M.b);
@@ -46,9 +47,9 @@ export function createChart(svg, data, { onDraw = () => {}, onYear = () => {} } 
     for (let i = 0; i < start; i++) anchor.push([x(i), y(t[i])]);
     out += `<path class="truth" d="${path(anchor)}"/>`;
     const ax = x(start - 1), ay = y(t[start - 1]);
-    if (line.last < 0 && enabled) {
-      out += `<circle class="pulse" cx="${ax}" cy="${ay}" r="7"/>`;
-      out += `<text class="hint" x="${(zx + W - M.r) / 2}" y="${(M.t + H - M.b) / 2}" text-anchor="middle">Draw your line from here to ${data.maxYear} →</text>`;
+    if (line.last < 0 && (enabled || hint) && !others.length) {
+      if (enabled) out += `<circle class="pulse" cx="${ax}" cy="${ay}" r="7"/>`;
+      out += `<text class="hint" x="${(zx + W - M.r) / 2}" y="${(M.t + H - M.b) / 2}" text-anchor="middle">${hint ?? `Draw your line from here to ${data.maxYear} →`}</text>`;
     }
     out += `<circle class="dot-truth" cx="${ax}" cy="${ay}" r="4"/>`;
     // gap between the lines, up to what has been revealed
@@ -73,6 +74,19 @@ export function createChart(svg, data, { onDraw = () => {}, onYear = () => {} } 
         const right = hx > W - 150;
         out += `<text class="head-label" x="${hx + (right ? -10 : 10)}" y="${hy - 10}" text-anchor="${right ? 'end' : 'start'}">${data.years[line.last]} · ${fmt(line.values[line.last])}</text>`;
       }
+    }
+    // other players' lines, each with its name at the end (labels pushed apart vertically)
+    if (others.length) {
+      const ends = [];
+      for (const o of others) {
+        const pts = [[ax, ay]];
+        for (let i = start; i < N; i++) if (o.values[i] !== null && o.values[i] !== undefined) pts.push([x(i), y(o.values[i])]);
+        out += `<path class="other" stroke="${o.color}" d="${path(pts)}"/>`;
+        ends.push({ y: pts.at(-1)[1], name: o.name, color: o.color });
+      }
+      ends.sort((a, b) => a.y - b.y);
+      for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 13);
+      for (const e of ends) out += `<text class="other-label" x="${W - M.r - 8}" y="${e.y - 6}" text-anchor="end" fill="${e.color}">${e.name}</text>`;
     }
     // the real line, revealed up to truthUntil
     if (truthUntil >= start) {
@@ -143,6 +157,7 @@ export function createChart(svg, data, { onDraw = () => {}, onYear = () => {} } 
       line = fillLine(drawn, start, r.truth[start - 1]);
       truthUntil = -1;
       miss = null;
+      others = [];
       render();
     },
     clear() {
@@ -155,6 +170,8 @@ export function createChart(svg, data, { onDraw = () => {}, onYear = () => {} } 
     /** Reveals the real line up to fractional year index `i`. */
     setTruthUntil(i) { truthUntil = Math.min(N - 1, Math.floor(i)); render(); },
     showMiss(i) { miss = i; render(); },
+    setOthers(list) { others = list; render(); },
+    setHint(text) { hint = text; render(); },
     get line() { return line; },
     get start() { return start; },
   };

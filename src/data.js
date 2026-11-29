@@ -14,8 +14,9 @@ export const ORBIT_RADIUS = {
 export const ESCAPE_ORBITS = new Set(['TLI', 'Interplanetary']);
 
 export async function loadData() {
-  const res = await fetch('/data/launches.json');
-  if (!res.ok) throw new Error(`/data/launches.json: ${res.status} (run npm run prep-data)`);
+  const url = `${import.meta.env.BASE_URL}data/launches.json`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status} (run npm run prep-data)`);
   const data = await res.json();
   derive(data);
   return data;

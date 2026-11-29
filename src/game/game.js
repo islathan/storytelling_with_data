@@ -1,525 +1,299 @@
-// Game mode: a Higher/Lower story quiz in 10 rounds (PLAN.md "Game").
-// Each round shows a known card and a hidden one (or asks for a year); the globe
-// then reveals the answer with the real launches.
+// "Guess the Sky": five rounds, each showing the sky above Earth at a hidden year while
+// that year's launches replay in a loop. The player places the year on a timeline whose
+// bars show launches per year; points fall off with the distance. A daily puzzle (same
+// years for everyone that day) gives a shareable result; practice runs are random.
 //
-// Phases: START -> LOBBY -> QUESTION -> REVEAL -> RESULT -> ... -> SUMMARY -> FINALE -> explore.
-// Driven by the phone (src/phone/phone.js via src/net/link.js) or by the big screen
-// alone: ↑/H higher, ↓/L lower, ←/→ year, Enter lock in / next, Esc explore.
-import { latLonToVec3, R } from '../scene/globe.js';
+// Phases: OFF -> START -> GUESS -> REVEAL -> RESULT -> ... -> SUMMARY.
+// Keys: ←/→ year (Shift: 10 years), Enter lock in / next.
+import { latLonToVec3 } from '../scene/globe.js';
 import { createFilter } from '../data.js';
-import { BLOC_COLORS } from '../lib/colors.js';
 import { FLIGHT_S } from '../explore/playback.js';
-import { HL_POINTS, hlCorrect, yearPoints, yearCorrect, newScore, applyAnswer } from './rules.js';
-import { createGrid } from './grid.js';
-import QRCode from 'qrcode';
+import { drawHistogram } from '../lib/histogram.js';
+import { colorizeBlocs, BLOC_COLORS } from '../lib/colors.js';
+import { yearFacts } from '../facts.js';
+import { ROUNDS, MAX_POINTS, roundScore, pickYears, daily, tile, rank, shareText } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('en-US');
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const REVEAL_S = 6;
-const FINALE_S = 4;
+const LOOP_S = 6; // one year of launches replays in this time
+const PAUSE_S = 1.4; // then the sky holds before the year starts again
+const REVEAL_S = 1.6;
+const COUNT_S = 0.9;
+const STORE = 'swd-daily';
 
-export function createGame({ data, view, launches, playback, link, audio, onExit }) {
-  const { launches: L, levels, cats, quiz } = data;
-  const grid = createGrid($('g-grid'), data);
-  const s = {
-    phase: 'OFF',
-    round: 0,
-    yearGuess: 0,
-    guess: null, // 'higher' | 'lower' | year
-    score: newScore(),
-    history: quiz.map(() => null), // true / false per round
-    result: null,
-    controller: null, // phone id that plays
-    t0: 0,
-    reveal: null, // per-round reveal data
+const load = () => { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } };
+const save = (v) => { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch { /* storage blocked */ } };
+
+export function createGame({ data, view, launches, playback, audio, toast }) {
+  const { minYear, maxYear } = data;
+  const N = maxYear - minYear + 1;
+  const all = () => true;
+  const s = { phase: 'OFF', mode: 'daily', years: [], round: 0, guesses: [], scores: [], guess: 1990, loopT0: 0, t0: 0, pts: 0 };
+  const today = () => daily();
+  const Y = () => s.years[s.round];
+
+  // --- year picker: a custom slider so the handle lines up with the year bars ---------
+  const track = $('g-track');
+  drawHistogram($('g-hist'), data, { bands: false, opacity: 0.9 });
+  const xOf = (y) => `${((y - minYear + 0.5) / N) * 100}%`;
+  const yearAt = (clientX) => {
+    const r = track.getBoundingClientRect();
+    return Math.min(maxYear, Math.max(minYear, minYear + Math.floor(((clientX - r.left) / r.width) * N)));
   };
-  const now = () => performance.now() / 1000;
-  const q = () => quiz[s.round];
-
-  // --- launch matching for the reveal ------------------------------------------
-  const matches = (m, i) =>
-    L.year[i] >= m.from && L.year[i] <= m.to &&
-    (!m.blocs || m.blocs.includes(L.bloc[i])) &&
-    (!m.sites || m.sites.includes(L.site[i])) &&
-    (m.crewed === null || L.crewed[i] === m.crewed);
-
-  function revealData(round) {
-    const m = round.hidden.match;
-    const times = [];
-    const failed = [];
-    for (const i of data.order) {
-      if (!matches(m, i)) continue;
-      times.push(data.tY[i]);
-      failed.push(1 - L.success[i]);
-    }
-    return { match: m, times, failed };
+  function setGuess(y, sound = true) {
+    if (s.phase !== 'GUESS') return;
+    y = Math.min(maxYear, Math.max(minYear, y));
+    if (y !== s.guess && sound) audio.tick();
+    s.guess = y;
+    renderGuess();
   }
-  const countUntil = (arr, y) => { let lo = 0, hi = arr.length; while (lo < hi) { const k = (lo + hi) >> 1; if (arr[k] <= y) lo = k + 1; else hi = k; } return lo; };
-
-  // --- UI helpers ------------------------------------------------------------------
-  const show = (el, on) => ($(el).hidden = !on);
-  function card({ eyebrow = '', title, body = '', actions = [] }) {
-    $('g-card-eyebrow').textContent = eyebrow;
-    $('g-card-title').textContent = title;
-    $('g-card-body').innerHTML = body;
-    const box = $('g-card-actions');
-    box.innerHTML = '';
-    actions.forEach(([label, fn], i) => {
-      const b = document.createElement('button');
-      b.textContent = label;
-      if (i === 0) b.classList.add('primary');
-      b.addEventListener('click', fn);
-      box.append(b);
-    });
-    show('g-card', true);
+  function renderGuess() {
+    $('g-mark-guess').style.left = xOf(s.guess);
+    $('g-guess').textContent = s.guess;
+    track.setAttribute('aria-valuenow', s.guess);
   }
-  const hideCard = () => show('g-card', false);
-  const chapterTitle = (c) => `Chapter ${c + 1} · ${levels[c].title} (${levels[c].from}–${levels[c].to})`;
+  track.setAttribute('aria-valuemin', minYear);
+  track.setAttribute('aria-valuemax', maxYear);
+  let dragging = false;
+  track.addEventListener('pointerdown', (e) => {
+    if (s.phase !== 'GUESS') return;
+    dragging = true;
+    track.setPointerCapture(e.pointerId);
+    setGuess(yearAt(e.clientX));
+  });
+  track.addEventListener('pointermove', (e) => { if (dragging) setGuess(yearAt(e.clientX)); });
+  track.addEventListener('pointerup', () => (dragging = false));
+  track.addEventListener('pointercancel', () => (dragging = false));
+  $('g-axis').innerHTML = [minYear, 1970, 1980, 1990, 2000, 2010, maxYear]
+    .map((y) => `<span style="left:${xOf(y)}">${y}</span>`).join('');
 
-  function renderProgress() {
-    $('g-progress').innerHTML = quiz.map((r, i) => {
-      const cls = s.history[i] === true ? 'ok' : s.history[i] === false ? 'bad' : i === s.round && s.phase !== 'SUMMARY' ? 'now' : '';
-      const gap = i > 0 && quiz[i - 1].chapter !== r.chapter ? ' gap' : '';
-      return `<i class="${cls}${gap}" title="${esc(levels[r.chapter].title)}"></i>`;
-    }).join('');
-    $('g-score').textContent = `${fmt(s.score.score)} points` + (s.score.streak > 1 ? ` · streak ${s.score.streak}` : '');
-  }
-
+  // --- screens -----------------------------------------------------------------
+  const screens = ['g-start', 'g-play', 'g-result', 'g-summary'];
+  const showOnly = (...ids) => screens.forEach((id) => ($(id).hidden = !ids.includes(id)));
   function setPhase(p) {
     s.phase = p;
-    s.t0 = now();
+    s.t0 = performance.now() / 1000;
     document.body.dataset.phase = p;
-    sendState();
   }
 
-  function sendState() {
-    const screen = {
-      OFF: 'explore', START: 'wait', LOBBY: 'ready', QUESTION: q()?.type === 'year' ? 'question-year' : 'question-hl',
-      REVEAL: 'reveal', RESULT: 'result', SUMMARY: 'summary', FINALE: 'finale',
-    }[s.phase];
-    const r = q();
-    link.send('state', {
-      screen,
-      controller: s.controller,
-      round: r && s.phase !== 'OFF' ? {
-        index: s.round,
-        total: quiz.length,
-        chapter: chapterTitle(r.chapter),
-        type: r.type,
-        prompt: r.prompt,
-        known: r.type === 'hl' ? { label: r.known.label, display: r.known.display } : null,
-        hiddenLabel: r.type === 'hl' ? r.hidden.label : null,
-        from: r.from,
-        to: r.to,
-      } : null,
-      result: s.phase === 'RESULT' ? s.result : null,
-      score: s.score,
-      total: quiz.length,
-    });
-  }
-
-  // --- phases --------------------------------------------------------------------
-  function open() {
-    document.body.classList.add('mode-game');
-    show('game', true);
-    show('start', true);
-    show('lobby', false);
-    show('g-hud', false);
-    hideCard();
+  function showStart() {
     setPhase('START');
-  }
-
-  async function lobby() {
-    show('start', false);
-    show('lobby', true);
-    setPhase('LOBBY');
-    renderLobby();
-    // The firewall hint names the port this dev server actually runs on (Vite may pick 5174 etc.).
-    document.querySelectorAll('.lobby-port').forEach((el) => (el.textContent = location.port || '80'));
-    if (!link.available) {
-      $('qr-box').innerHTML = '<p class="muted">Phone play needs <code>npm run dev</code>. Start here and use the keyboard: ↑/↓ for higher/lower, ←/→ for years, Enter to continue.</p>';
-      return;
+    playback.setTravelOverride(null);
+    playback.seek(playback.end);
+    view.setAutoRotate(true);
+    view.flyTo(latLonToVec3(25, -30), { distance: 4.6, ms: 1600 });
+    const d = today();
+    const done = load();
+    const played = done?.key === d.key;
+    $('g-daily-label').textContent = `Daily sky #${d.number}`;
+    $('g-play-daily').hidden = played;
+    $('g-daily-done').hidden = !played;
+    if (played) {
+      $('g-daily-score').textContent = `${fmt(done.total)} / ${fmt(ROUNDS * MAX_POINTS)}`;
+      $('g-daily-tiles').textContent = done.scores.map(tile).join('');
     }
-    const draw = async () => {
-      if (!link.room) return;
-      let urls = [];
-      try { urls = (await (await fetch('/__swd/info')).json()).urls; } catch { /* dev server only */ }
-      const url = urls[0] ? `${urls[0]}?room=${link.room}` : null;
-      $('qr-code').textContent = link.room;
-      $('qr-url').textContent = url ?? 'No network address found. Connect the laptop to Wi-Fi or a hotspot.';
-      if (url) await QRCode.toCanvas($('qr'), url, { width: 220, margin: 1, color: { dark: '#05070d', light: '#ffffff' } });
-    };
-    if (link.room) draw(); else link.onRoom(draw);
+    $('g-practice').classList.toggle('primary', played);
+    showOnly('g-start');
   }
 
-  function renderLobby() {
-    $('lobby-status').textContent = s.controller
-      ? 'Phone connected. Press Start on the phone (or here).'
-      : 'Scan the code with your phone, or start here and play with the keyboard.';
-  }
-
-  function startRun() {
-    if (s.phase !== 'LOBBY' && s.phase !== 'FINALE' && s.phase !== 'SUMMARY') return;
-    document.activeElement?.blur();
+  function start(mode) {
+    if (s.phase === 'OFF') return;
+    const d = today();
+    s.mode = mode;
+    s.years = pickYears(mode === 'daily' ? d.seed : (Math.random() * 2 ** 32) >>> 0, minYear, maxYear);
     s.round = 0;
-    s.score = newScore();
-    s.history = quiz.map(() => null);
-    launches.setFilter(createFilter(data));
-    playback.play(false);
-    show('lobby', false);
-    show('g-grid', false);
-    show('g-hud', true);
-    hideCard();
-    question();
+    s.guesses = [];
+    s.scores = [];
+    $('g-mode').textContent = mode === 'daily' ? `Daily sky #${d.number}` : 'Practice';
+    nextRound();
   }
 
-  /**
-   * Every round moves the camera to the launches it is about (`focus` from prep-data):
-   * close in when they cluster in one region, farther out when they are spread, and a
-   * fixed overview when they come from all over the world. The caption names the
-   * busiest site, so e.g. a view of Kourou (French Guiana) for Europe explains itself.
-   */
-  function flyToFocus(f) {
-    const spread = f.strength < 0.5;
-    const target = spread ? latLonToVec3(35, 20, R) : latLonToVec3(f.lat, f.lon, R);
-    const distance = spread ? 4.4 : f.strength > 0.85 ? 3.0 : 3.8;
-    view.flyTo(target, { distance, ms: 1400 });
-    const site = data.sites[f.site];
-    $('g-focus').textContent = spread
-      ? 'Launch sites all over the world'
-      : `Busiest launch site: ${site.name} (${site.country})`;
+  function renderDots() {
+    $('g-dots').innerHTML = s.years.map((_, i) => {
+      const cls = i < s.scores.length ? `done t${s.scores[i] >= 800 ? 3 : s.scores[i] >= 400 ? 2 : 1}` : i === s.round ? 'now' : '';
+      return `<i class="${cls}"></i>`;
+    }).join('');
+    $('g-total').textContent = fmt(s.scores.reduce((a, b) => a + b, 0));
   }
 
-  function question() {
-    const r = q();
-    s.guess = null;
-    hideCard();
-    $('g-chapter').textContent = chapterTitle(r.chapter);
-    $('g-prompt').textContent = r.prompt;
-    $('g-round').textContent = `Round ${s.round + 1} of ${quiz.length}`;
-    show('q-hl-area', r.type === 'hl');
-    show('q-year-area', r.type === 'year');
-    show('q-chart', false);
-    if (r.type === 'hl') {
-      $('q-known-label').textContent = r.known.label;
-      $('q-known-value').textContent = r.known.display;
-      $('q-hidden-label').textContent = r.hidden.label;
-      $('q-hidden-value').textContent = '?';
-      $('q-guess-tag').textContent = '';
-      $('q-bar').hidden = true;
-      $('q-hidden-card').className = 'q-card';
-      show('q-hl-buttons', true);
-      playback.seek(r.hidden.match.from);
-      $('g-year').textContent = r.hidden.match.from === r.hidden.match.to ? r.hidden.match.from : `${r.hidden.match.from}–${r.hidden.match.to}`;
-    } else {
-      s.yearGuess = Math.round((r.from + r.to) / 2);
-      $('q-year-range').textContent = `Pick a year between ${r.from} and ${r.to}`;
-      renderYearGuess();
-      show('q-year-buttons', true);
-      playback.seek(r.from);
-      $('g-year').textContent = `${r.from}–${r.to}`;
-    }
-    flyToFocus(r.focus);
-    renderProgress();
-    setPhase('QUESTION');
+  function nextRound() {
+    setPhase('GUESS');
+    s.guess = Math.round((minYear + maxYear) / 2);
+    $('g-mark-answer').hidden = true;
+    $('g-span').hidden = true;
+    track.classList.remove('locked');
+    $('g-lock').disabled = false;
+    $('g-round').textContent = `Round ${s.round + 1} of ${ROUNDS}`;
+    renderGuess();
+    renderDots();
+    showOnly('g-play');
+    // New sky: jump to January of the secret year, then let that year play.
+    playback.setTravelOverride(FLIGHT_S / LOOP_S);
+    playback.seek(Y());
+    // The year's launches in time order, for the live counter and color mix.
+    s.yearLaunches = [...data.order].filter((i) => data.launches.year[i] === Y());
+    s.clueShown = -1;
+    s.loopT0 = performance.now() / 1000;
+    view.setAutoRotate(true);
+    const lat = 15 + Math.random() * 30;
+    view.flyTo(latLonToVec3(lat, Math.random() * 360 - 180), { distance: innerWidth < innerHeight ? 6.4 : 5.6, ms: 1500 });
+    track.focus({ preventScroll: true });
   }
 
-  function renderYearGuess() { $('q-year-value').textContent = s.yearGuess; }
-  function nudgeYear(d) {
-    const r = q();
-    if (s.phase !== 'QUESTION' || r.type !== 'year') return;
-    s.yearGuess = Math.min(r.to, Math.max(r.from, s.yearGuess + d));
-    renderYearGuess();
-  }
-
-  function answer(guess) {
-    const r = q();
-    if (s.phase !== 'QUESTION') return;
-    if (r.type === 'hl' && guess !== 'higher' && guess !== 'lower') return;
-    if (r.type === 'year') {
-      const y = Number(guess);
-      if (!Number.isFinite(y)) return;
-      s.yearGuess = Math.min(r.to, Math.max(r.from, Math.round(y)));
-      renderYearGuess();
-      guess = s.yearGuess;
-    }
-    s.guess = guess;
-    show('q-hl-buttons', false);
-    show('q-year-buttons', false);
-    reveal();
-  }
-
-  function reveal() {
-    const r = q();
+  function lock() {
+    if (s.phase !== 'GUESS') return;
+    s.guesses.push(s.guess);
+    s.pts = roundScore(s.guess, Y());
+    track.classList.add('locked');
+    $('g-lock').disabled = true;
+    $('g-mark-answer').hidden = false;
+    $('g-span').hidden = false;
     audio.reveal();
-    if (r.type === 'hl') {
-      s.reveal = revealData(r);
-      const span = r.hidden.match.to - r.hidden.match.from + 1;
-      playback.seek(r.hidden.match.from);
-      playback.setTravelOverride(FLIGHT_S * (span / REVEAL_S));
-      $('q-guess-tag').textContent = `Your guess: ${s.guess}`;
-      $('q-bar').hidden = false;
-      const max = Math.max(r.known.value, r.hidden.value) * 1.12;
-      $('q-bar-mark').style.left = `${(r.known.value / max) * 100}%`;
-      $('q-bar-fill').style.width = '0%';
-      s.reveal.max = max;
-      s.reveal.travel = FLIGHT_S * (span / REVEAL_S);
-    } else {
-      s.reveal = { lastYear: null };
-      playback.seek(r.from);
-      playback.setTravelOverride(FLIGHT_S * ((r.answer - r.from + 1) / REVEAL_S));
-      $('q-year-value').textContent = `You: ${s.guess}`;
-      show('q-chart', true);
-    }
     setPhase('REVEAL');
   }
 
-  function hiddenValueAt(y) {
-    const { times, failed } = s.reveal;
-    const n = countUntil(times, y);
-    if (q().hidden.metric !== 'failRate') return { value: n, display: fmt(n) };
-    let f = 0;
-    for (let k = 0; k < n; k++) f += failed[k];
-    const v = n ? f / n : 0;
-    return { value: v, display: `${Math.round(v * 100)}%` };
-  }
-
-  function drawChart(upTo) {
-    const r = q();
-    const { years, a, b } = r.series;
-    const W = 340, H = 120, pad = 6, base = H - 16;
-    const max = Math.max(...a, ...(b ?? [0]));
-    const bw = (W - 2 * pad) / years.length;
-    const x = (i) => pad + i * bw;
-    const yv = (v) => base - (v / max) * (base - 22);
-    let out = '';
-    years.forEach((yr, i) => {
-      if (yr > upTo) return;
-      if (b) {
-        out += `<rect x="${x(i) + 1}" y="${yv(a[i])}" width="${bw / 2 - 1}" height="${base - yv(a[i])}" fill="${BLOC_COLORS[2]}"/>`;
-        out += `<rect x="${x(i) + bw / 2}" y="${yv(b[i])}" width="${bw / 2 - 1}" height="${base - yv(b[i])}" fill="${BLOC_COLORS[0]}"/>`;
-      } else {
-        out += `<rect x="${x(i) + 1}" y="${yv(a[i])}" width="${bw - 2}" height="${base - yv(a[i])}" fill="#74c0fc"/>`;
-      }
-    });
-    const mark = (yr, cls, label) => {
-      const cx = x(years.indexOf(yr)) + bw / 2;
-      return `<line class="${cls}" x1="${cx}" x2="${cx}" y1="14" y2="${base}"/><text class="${cls}" x="${cx}" y="10" text-anchor="middle">${label}</text>`;
-    };
-    if (upTo >= r.answer && r.answer !== s.guess) out += mark(r.answer, 'answer', `${r.answer}`);
-    out += mark(s.guess, upTo >= r.answer && r.answer === s.guess ? 'answer' : 'guess', `you: ${s.guess}`);
-    out += `<text class="axis" x="${pad}" y="${H - 3}">${years[0]}</text><text class="axis" x="${W - pad}" y="${H - 3}" text-anchor="end">${years.at(-1)}</text>`;
-    if (b) out += `<text class="axis" x="${W / 2}" y="${H - 3}" text-anchor="middle"><tspan fill="${BLOC_COLORS[2]}">■</tspan> ${esc(r.series.aLabel)}   <tspan fill="${BLOC_COLORS[0]}">■</tspan> ${esc(r.series.bLabel)}</text>`;
-    $('q-chart').innerHTML = out;
-  }
-
-  function result() {
-    const r = q();
-    playback.setTravelOverride(null);
-    let correct, points, title, numbers;
-    if (r.type === 'hl') {
-      playback.seek(r.hidden.match.to + 0.999);
-      correct = hlCorrect(r.known.value, r.hidden.value, s.guess);
-      points = correct ? HL_POINTS : 0;
-      title = correct ? 'Correct!' : 'Wrong';
-      $('q-hidden-value').textContent = r.hidden.display;
-      $('q-bar-fill').style.width = `${(r.hidden.value / s.reveal.max) * 100}%`;
-      $('q-hidden-card').className = `q-card ${correct ? 'ok' : 'bad'}`;
-      numbers = `${esc(r.hidden.label)}: <b>${esc(r.hidden.display)}</b>, ${r.answer} than ${esc(r.known.label)} (${esc(r.known.display)}).`;
-    } else {
-      playback.seek(r.answer + 0.999);
-      drawChart(r.to);
-      correct = yearCorrect(s.guess, r.answer);
-      points = yearPoints(s.guess, r.answer);
-      const off = Math.abs(s.guess - r.answer);
-      title = off === 0 ? 'Spot on!' : correct ? 'So close!' : `Off by ${off} years`;
-      numbers = `The answer is <b>${r.answer}</b>. You said ${s.guess}.`;
-    }
-    const { state, gained } = applyAnswer(s.score, correct, points);
-    s.score = state;
-    s.history[s.round] = correct;
-    (correct ? audio.unlock : audio.miss)();
-    const last = s.round === quiz.length - 1;
-    s.result = { correct, title, gained, insight: r.insight, numbers: numbers.replace(/<[^>]+>/g, ''), last };
-    renderProgress();
-    card({
-      eyebrow: `Round ${s.round + 1} of ${quiz.length}`,
-      title,
-      body: `<p>${numbers}</p>
-        <p class="gain">+${gained} points${s.score.streak > 1 ? ` · streak ${s.score.streak}` : ''}</p>
-        <p>${esc(r.insight)}</p>`,
-      actions: [[last ? 'See your score' : 'Next round', next], ['Explore', exit]],
-    });
+  function showResult() {
+    const y = Y();
+    s.scores.push(s.pts);
     setPhase('RESULT');
+    renderDots();
+    const off = Math.abs(s.guesses.at(-1) - y);
+    const f = yearFacts(data, y);
+    $('g-res-eyebrow').textContent = `Round ${s.round + 1} of ${ROUNDS}`;
+    $('g-res-off').textContent = off === 0 ? 'Exactly right!' : `${off} year${off === 1 ? '' : 's'} off · you said ${s.guesses.at(-1)}`;
+    $('g-res-year').textContent = y;
+    $('g-res-chapter').textContent = f.chapter;
+    $('g-res-facts').innerHTML = [
+      [fmt(f.total), f.total === 1 ? 'launch' : 'launches'],
+      [`${f.topBlocShare}%`, colorizeBlocs(f.topBloc)],
+      [fmt(f.failed), 'failed'],
+      [fmt(f.crewed), 'crewed'],
+    ].map(([b, label]) => `<li><b>${b}</b><span>${label}</span></li>`).join('');
+    $('g-res-site').textContent = `Busiest launch site: ${f.topSite}`;
+    $('g-res-notes').innerHTML = f.notes.map((t) => `<li>${colorizeBlocs(t)}</li>`).join('');
+    $('g-next').textContent = s.round === ROUNDS - 1 ? 'See your score' : 'Next sky →';
+    $('g-res-pts').textContent = '+0';
+    $('g-result').dataset.tier = s.pts >= 800 ? 3 : s.pts >= 400 ? 2 : 1;
+    (s.pts >= 400 ? audio.unlock : audio.miss)();
+    showOnly('g-play', 'g-result');
+    $('g-next').focus({ preventScroll: true });
   }
 
   function next() {
-    if (s.phase === 'RESULT') {
-      if (s.round < quiz.length - 1) { s.round++; question(); } else summary();
-    } else if (s.phase === 'SUMMARY') {
-      finale();
-    }
+    if (s.phase !== 'RESULT') return;
+    if (s.round < ROUNDS - 1) { s.round++; nextRound(); } else summary();
   }
 
   function summary() {
-    show('q-hl-area', false);
-    show('q-year-area', false);
-    show('q-chart', false);
-    $('g-prompt').textContent = 'Your result';
-    $('g-focus').textContent = '';
-    $('g-chapter').textContent = '';
-    $('g-round').textContent = '';
-    const { correct, score, best } = s.score;
-    const verdict = correct >= 9 ? 'Space historian!' : correct >= 6 ? 'Mission control material.' : correct >= 3 ? 'Liftoff, at least.' : 'Scrubbed launch.';
     setPhase('SUMMARY');
-    renderProgress();
-    card({
-      eyebrow: 'Game over',
-      title: `${correct} / ${quiz.length} correct`,
-      body: `<div class="score">
-          <div><span>Points</span><b>${fmt(score)}</b></div>
-          <div><span>Correct</span><b>${correct}/${quiz.length}</b></div>
-          <div><span>Best streak</span><b>${best}</b></div>
-        </div><p>${verdict}</p>`,
-      actions: [['To the finale', finale], ['Play again', startRun]],
-    });
-  }
-
-  /** Finale without playing first (the "Finale" button in explore mode). */
-  function showFinale() {
-    document.body.classList.add('mode-game');
-    show('game', true);
-    show('start', false);
-    show('lobby', false);
-    show('g-hud', true);
-    show('q-hl-area', false);
-    show('q-year-area', false);
-    show('q-chart', false);
-    $('g-progress').innerHTML = '';
-    $('g-score').textContent = '';
-    finale();
-  }
-
-  function finale() {
-    hideCard();
     playback.setTravelOverride(null);
     playback.seek(playback.end);
-    view.flyTo(view.camera.position.clone(), { distance: 6, ms: FINALE_S * 1000 });
-    $('g-chapter').textContent = '';
-    $('g-round').textContent = '';
-    $('g-prompt').textContent = 'Orbit of History';
-    $('g-focus').textContent = '';
-    $('g-year').textContent = `${data.minYear}–${data.maxYear}`;
-    show('g-grid', true);
-    grid.render({ unlocked: cats.bloc.map(() => levels.map(() => true)), bloc: -1, level: -1, revealAll: true });
-    setPhase('FINALE');
+    view.flyTo(view.camera.position.clone(), { distance: 5.2, ms: 2400 });
+    const total = s.scores.reduce((a, b) => a + b, 0);
+    const d = today();
+    if (s.mode === 'daily') save({ key: d.key, total, scores: s.scores, years: s.years, guesses: s.guesses });
+    $('g-sum-eyebrow').textContent = s.mode === 'daily' ? `Daily sky #${d.number}` : 'Practice run';
+    $('g-sum-total').textContent = fmt(total);
+    $('g-sum-max').textContent = `/ ${fmt(ROUNDS * MAX_POINTS)}`;
+    $('g-sum-rank').textContent = rank(total);
+    $('g-sum-rows').innerHTML = s.years.map((y, i) => {
+      const off = Math.abs(s.guesses[i] - y);
+      return `<li><span class="tile">${tile(s.scores[i])}</span><b>${y}</b><span class="muted">you said ${s.guesses[i]}${off ? ` · ${off} off` : ' · exact'}</span><b class="pts">${fmt(s.scores[i])}</b></li>`;
+    }).join('');
+    $('g-sum-next').textContent = s.mode === 'daily' ? `A new sky every day. Next: #${d.number + 1}.` : '';
+    s.share = shareText({ number: s.mode === 'daily' ? d.number : null, total, scores: s.scores, url: `${location.origin}${location.pathname}#play` });
+    showOnly('g-summary');
+    $('g-share').focus({ preventScroll: true });
   }
 
-  function finaleCard() {
-    const caveats = [
-      'The dataset is partly synthetic: there is a crewed "Juno I" launch in 1988, and Sputnik\'s fuel is listed as LOX/LH2.',
-      'It has more crewed launches in the 1960s than in 2010–2024, which real history contradicts.',
-      'Launch costs are missing for 64% of launches, so we left them out.',
-      'Totals per launch site and per organization in the source files do not match the launch list. We counted from the launch list.',
-    ];
-    card({
-      eyebrow: 'The sky is full',
-      title: 'How much should you trust this dataset?',
-      body: `<p>${fmt(L.n)} launches from 1957 to 2024. The grid shows how they split by country and era.</p>
-        <ul>${caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-        <p class="muted">Everything here describes the dataset, not verified history.</p>`,
-      actions: [['Explore freely', exit]],
-    });
+  async function share(text) {
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text);
+      toast('Result copied. Paste it anywhere.');
+    } catch (err) {
+      if (err?.name !== 'AbortError') toast('Could not copy. Select the text and copy it yourself.');
+    }
   }
 
-  function exit() {
-    hideCard();
-    playback.setTravelOverride(null);
-    show('game', false);
-    document.body.classList.remove('mode-game');
-    delete document.body.dataset.phase;
-    s.phase = 'OFF';
-    sendState();
-    onExit();
+  // Live clue: how many of the year's launches have fired so far, and who fired them.
+  function renderClue() {
+    const t = playback.timeY;
+    let n = 0;
+    while (n < s.yearLaunches.length && data.tY[s.yearLaunches[n]] <= t) n++;
+    if (n === s.clueShown) return;
+    s.clueShown = n;
+    $('g-clue-n').textContent = fmt(n);
+    const per = data.cats.bloc.map(() => 0);
+    for (let k = 0; k < n; k++) per[data.launches.bloc[s.yearLaunches[k]]]++;
+    $('g-clue-mix').innerHTML = per.map((c, b) => (c ? `<i style="width:${(100 * c) / n}%;background:${BLOC_COLORS[b]}"></i>` : '')).join('');
   }
 
-  // --- frame update ------------------------------------------------------------------
-  function update(t) {
-    const e = t - s.t0;
+  // --- frame update ------------------------------------------------------------
+  function update(now) {
+    if (s.phase === 'OFF' || s.phase === 'START' || s.phase === 'SUMMARY') return;
+    // The secret year replays in a loop under every phase of a round.
+    const e = now - s.loopT0;
+    if (e < LOOP_S) playback.advanceTo(Y() + (e / LOOP_S) * 0.999, now, { filter: all });
+    else if (e > LOOP_S + PAUSE_S) { playback.seek(Y()); s.loopT0 = now; }
+    renderClue();
+
+    const t = now - s.t0;
     if (s.phase === 'REVEAL') {
-      const r = q();
-      const p = Math.min(1, e / REVEAL_S);
-      if (r.type === 'hl') {
-        const m = r.hidden.match;
-        const y = m.from + p * (m.to - m.from + 0.999);
-        playback.advanceTo(y, t, { filter: (i) => matches(m, i) });
-        // The counter follows the rockets' arrival, so it lags the time by the flight time.
-        const v = hiddenValueAt(y - s.reveal.travel);
-        $('q-hidden-value').textContent = v.display;
-        $('q-bar-fill').style.width = `${Math.min(100, (v.value / s.reveal.max) * 100)}%`;
-        $('g-year').textContent = Math.floor(y);
-      } else {
-        const y = r.from + p * (r.answer - r.from + 0.999);
-        playback.advanceTo(y, t);
-        const yr = Math.floor(y);
-        if (yr !== s.reveal.lastYear) { s.reveal.lastYear = yr; audio.tick(); drawChart(yr); }
-        $('g-year').textContent = yr;
-      }
-      if (e >= REVEAL_S + FLIGHT_S) result();
-    } else if (s.phase === 'FINALE' && e >= FINALE_S && $('g-card').hidden) {
-      finaleCard();
+      const g = s.guesses.at(-1);
+      const p = Math.min(1, t / REVEAL_S);
+      const k = 1 - (1 - p) ** 3;
+      const y = Math.round(g + (Y() - g) * k);
+      $('g-mark-answer').style.left = xOf(g + (Y() - g) * k);
+      $('g-guess').textContent = y;
+      const lo = Math.min(g, g + (Y() - g) * k), hi = Math.max(g, g + (Y() - g) * k);
+      $('g-span').style.left = `${((lo - minYear + 0.5) / N) * 100}%`;
+      $('g-span').style.width = `${((hi - lo) / N) * 100}%`;
+      if (p >= 1) showResult();
+    } else if (s.phase === 'RESULT') {
+      const p = Math.min(1, t / COUNT_S);
+      $('g-res-pts').textContent = `+${fmt(Math.round(s.pts * (1 - (1 - p) ** 2)))}`;
     }
   }
 
-  // --- input: phone and keyboard ---------------------------------------------------
-  link.on('join', (_, from) => {
-    if (!s.controller || s.controller === from) s.controller = from;
-    if (s.phase === 'LOBBY') renderLobby();
-    sendState();
-  });
-  link.onPeer(({ id, up }) => {
-    if (!up && id === s.controller) {
-      s.controller = null;
-      if (s.phase === 'LOBBY') renderLobby();
-    }
-  });
-  const fromController = (from) => !s.controller || from === s.controller;
-  link.on('start', (_, from) => { if (fromController(from)) startRun(); });
-  link.on('answer', ({ guess, year }, from) => { if (fromController(from)) answer(year ?? guess); });
-  link.on('choice', ({ action }, from) => {
-    if (!fromController(from)) return;
-    if (action === 'next') next();
-    else if (action === 'again') startRun();
-    else if (action === 'explore' && s.phase !== 'OFF') exit();
-  });
-
+  // --- input -------------------------------------------------------------------
   addEventListener('keydown', (e) => {
-    if (s.phase === 'OFF' || (e.repeat && !e.code.startsWith('Arrow'))) return;
-    const key = e.code;
-    if (s.phase === 'QUESTION' && q().type === 'hl') {
-      if (key === 'ArrowUp' || key === 'KeyH') { e.preventDefault(); answer('higher'); return; }
-      if (key === 'ArrowDown' || key === 'KeyL') { e.preventDefault(); answer('lower'); return; }
+    if (s.phase === 'OFF' || e.target.closest('input, textarea, dialog')) return;
+    if (s.phase === 'GUESS' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+      e.preventDefault();
+      setGuess(s.guess + (e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1));
+    } else if (e.code === 'Enter' && !e.repeat) {
+      if (s.phase === 'GUESS') { e.preventDefault(); lock(); }
+      else if (s.phase === 'RESULT') { e.preventDefault(); next(); }
     }
-    if (s.phase === 'QUESTION' && q().type === 'year') {
-      if (key === 'ArrowLeft') { e.preventDefault(); nudgeYear(-1); return; }
-      if (key === 'ArrowRight') { e.preventDefault(); nudgeYear(1); return; }
-      if (key === 'Enter') { e.preventDefault(); answer(s.yearGuess); return; }
-    }
-    if (key === 'Enter' && s.phase === 'LOBBY') { e.preventDefault(); startRun(); return; }
-    if (key === 'Enter' && !$('g-card').hidden) { e.preventDefault(); $('g-card-actions').querySelector('button.primary')?.click(); return; }
-    if (key === 'Escape') exit();
+  });
+  $('g-lock').addEventListener('click', lock);
+  $('g-next').addEventListener('click', next);
+  $('g-play-daily').addEventListener('click', () => start('daily'));
+  $('g-practice').addEventListener('click', () => start('practice'));
+  $('g-again').addEventListener('click', () => start('practice'));
+  $('g-share').addEventListener('click', () => share(s.share));
+  $('g-daily-share').addEventListener('click', () => {
+    const d = load();
+    share(shareText({ number: today().number, total: d.total, scores: d.scores, url: `${location.origin}${location.pathname}#play` }));
   });
 
-  $('start-play').addEventListener('click', lobby);
-  $('start-explore').addEventListener('click', exit);
-  $('lobby-start').addEventListener('click', startRun);
-  $('lobby-back').addEventListener('click', exit);
-  $('q-higher').addEventListener('click', () => answer('higher'));
-  $('q-lower').addEventListener('click', () => answer('lower'));
-  $('q-minus').addEventListener('click', () => nudgeYear(-1));
-  $('q-plus').addEventListener('click', () => nudgeYear(1));
-  $('q-lock').addEventListener('click', () => answer(s.yearGuess));
-
-  return { open, showFinale, update, get phase() { return s.phase; } };
+  return {
+    enter() {
+      document.body.classList.add('mode-game');
+      launches.setFilter(createFilter(data));
+      playback.play(false);
+      $('game').hidden = false;
+      setPhase('START');
+      showStart();
+    },
+    leave() {
+      setPhase('OFF');
+      delete document.body.dataset.phase;
+      playback.setTravelOverride(null);
+      $('game').hidden = true;
+      document.body.classList.remove('mode-game');
+    },
+    update,
+  };
 }

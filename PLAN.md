@@ -1,5 +1,15 @@
 # PLAN: Orbit of History prototype
 
+## Branch `experimental-redesign-1`: public website redesign (2026-11-29)
+
+Goal: turn the course prototype into a site that grabs a forum visitor in seconds and holds them. Everything below this section describes `main` and is kept as history.
+
+- **Landing = Story mode** (`src/intro/intro.js`): autoplaying replay of 1957–2024, big year counter, live launch count, chapter captions (from `levels`/`levelInsights`, plus the year China first out-launched Russia) with camera flights, looping. The globe shifts right of the hero on desktop and up on phones (`view.setShift`).
+- **Look:** bloom post-processing, dot-matrix continents (`landDots` from prep-data, point-in-polygon on world-atlas), shaded ocean, softer atmosphere, starfield, bundled fonts (Space Grotesk, Inter), glass UI, phone layouts.
+- **New game "Guess the Sky"** replaces the Higher/Lower quiz: guess the year from the sky (accumulated payloads, that year's rockets replaying, a live "launches this year" counter and color mix), on a timeline that shows launches per year. 5 rounds, one year from each fifth of the history, 1,000 points max per round (`round(1000·e^(−years off/7))`). Daily sky with the same years for everyone that UTC day and a shareable emoji result; random practice runs. Rules in `src/game/rules.js`, tested.
+- **Removed:** phone controller, Vite relay plugin and QR lobby (they only work under `npm run dev`, not on a static host), the Higher/Lower quiz and its 7×4 finale grid. `main` still has them.
+- **Static hosting:** `base: './'`, data fetched relative to the page, `og.jpg` preview image, meta tags.
+
 Status (2026-11): M1–M5 are done (data layer, explore mode, phone link, sound, and the Higher/Lower story quiz that replaced the tapping game). A WebXR mode (M6) was built and then removed again at the team's request; it is in the git history (commit 5a767a6) if it is ever needed. Next: docs and the video (M7).
 
 ## M5: replace the tapping game with a Higher/Lower story quiz

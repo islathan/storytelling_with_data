@@ -60,7 +60,7 @@ export function createHeatmap(data) {
     },
     setVisible(v) {
       mesh.visible = v;
-      uniforms.uOpacity.value = v ? 0.9 : 0;
+      uniforms.uOpacity.value = v ? 0.55 : 0; // bloom brightens it further
     },
   };
 }

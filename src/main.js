@@ -1,7 +1,11 @@
-// Boot: load data, build the scene, start the render loop (PLAN.md §2).
-// Uses top-level await, which is why vite.config.js sets build.target to es2022.
+// Boot: load data, build the scene, route between the three modes and run the render loop.
+// Modes: the intro story (#), the game (#play) and explore (#explore), switched by the
+// URL hash so every mode has a shareable link. Uses top-level await, which is why
+// vite.config.js sets build.target to es2022.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
 import { createView } from './scene/camera.js';
-import { createGlobe } from './scene/globe.js';
+import { createGlobe, createStars } from './scene/globe.js';
 import { createLaunchPoints } from './scene/launches.js';
 import { createRockets } from './scene/rockets.js';
 import { createShells } from './scene/shells.js';
@@ -10,14 +14,24 @@ import { createHeatmap } from './scene/heatmap.js';
 import { createAudio } from './audio.js';
 import { createPlayback } from './explore/playback.js';
 import { createExplore } from './explore/explore.js';
+import { createIntro } from './intro/intro.js';
 import { createGame } from './game/game.js';
-import { connect } from './net/link.js';
-import { loadData } from './data.js';
+import { loadData, createFilter } from './data.js';
+import { BLOC_COLORS, FAIL_COLOR } from './lib/colors.js';
 
-const view = createView(document.getElementById('scene'));
+const $ = (id) => document.getElementById(id);
+
+let data;
+try {
+  data = await loadData();
+} catch (err) {
+  $('loader-text').textContent = `Could not load the data. ${err.message}`;
+  throw err;
+}
+
+const view = createView($('scene'));
 const { renderer, scene } = view;
-const data = await loadData();
-
+scene.add(createStars());
 scene.add(createGlobe(data));
 const shells = createShells();
 scene.add(shells);
@@ -30,32 +44,61 @@ scene.add(sites.group);
 const heatmap = createHeatmap(data);
 scene.add(heatmap.mesh);
 
-// Sound (PLAN.md §9): every rocket can make a sound; M or the ♪ button mutes.
+// --- sound: off until the visitor turns it on; remembered -------------------------
 const audio = createAudio();
 rockets.onFire = (r) => audio.rocket(r);
-const soundButton = document.getElementById('sound');
-const syncSound = () => soundButton.classList.toggle('off', audio.muted);
-soundButton.addEventListener('click', () => { audio.setMuted(!audio.muted); syncSound(); });
+const syncSound = () => {
+  $('sound').classList.toggle('off', audio.muted);
+  $('sound').setAttribute('aria-pressed', String(!audio.muted));
+  $('sound').title = audio.muted ? 'Sound on (M)' : 'Sound off (M)';
+};
+const toggleSound = () => { audio.setMuted(!audio.muted); syncSound(); };
+$('sound').addEventListener('click', toggleSound);
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM' && !e.target.closest('input, textarea')) { audio.setMuted(!audio.muted); syncSound(); }
+  if (e.code === 'KeyM' && !e.target.closest('input, textarea')) toggleSound();
 });
 syncSound();
 
-// The phone link only exists under `npm run dev` (Vite's WebSocket); otherwise a stub.
-const link = connect({ role: 'screen' });
+// --- small shared UI: toast, legend, about ------------------------------------------
+let toastTimer;
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+$('legend').innerHTML = data.cats.bloc.map((b, i) => `<span><i style="background:${BLOC_COLORS[i]}"></i>${b}</span>`).join('')
+  + `<span><i style="background:${FAIL_COLOR}"></i>Failure</span>`;
+$('about-open').addEventListener('click', () => $('about').showModal());
+$('about').addEventListener('click', (e) => { if (e.target === $('about')) $('about').close(); }); // click on backdrop
 
+// --- modes --------------------------------------------------------------------------
+// Explore's filters only apply in explore; the story and the game always show everything.
 let explore = null;
-const playback = createPlayback({ data, launches, rockets, getFilter: () => explore.filter });
-explore = createExplore({
-  data, view, launches, playback, sites, shells, heatmap,
-  onCard: (card) => link.send('card', card), // mirror detail cards on the phone
-  onFinale: () => { explore.leave(); game.showFinale(); },
-});
-const game = createGame({ data, view, launches, rockets, playback, link, audio, onExit: () => explore.enter() });
+let current = null;
+const showAll = createFilter(data);
+const playback = createPlayback({ data, launches, rockets, getFilter: () => (current === 'explore' ? explore.filter : showAll) });
+explore = createExplore({ data, view, launches, playback, sites, shells, heatmap });
+const intro = createIntro({ data, view, launches, playback });
+const game = createGame({ data, view, launches, playback, audio, toast });
+const modes = { intro, game, explore };
+const routes = { '': 'intro', '#play': 'game', '#explore': 'explore' };
 
-// Mode router: the app opens on the game's start screen (PLAN.md §7).
-document.getElementById('t-game').addEventListener('click', () => { explore.leave(); game.open(); });
-game.open();
+function route() {
+  const name = routes[location.hash] ?? 'intro';
+  if (name === current) return;
+  modes[current]?.leave();
+  current = name;
+  document.querySelectorAll('#nav a[data-mode]').forEach((a) => a.setAttribute('aria-current', a.dataset.mode === name ? 'page' : 'false'));
+  sites.group.visible = name === 'explore'; // markers are for clicking; elsewhere the rockets show the sites
+  modes[name].enter();
+}
+addEventListener('hashchange', route);
+route();
+
+// Reveal the page once the first frames are drawn.
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -64,6 +107,7 @@ renderer.setAnimationLoop(() => {
   last = nowMs;
   const now = nowMs / 1000;
   playback.update(dt, now);
+  intro.update(now);
   game.update(now);
   rockets.update(now);
   sites.update(view.camera);
@@ -71,5 +115,5 @@ renderer.setAnimationLoop(() => {
   view.render();
 });
 
-// Handy for debugging in the browser console.
-Object.assign(window, { swd: { data, view, playback, explore, game, rockets, launches, link, sites, heatmap, audio } });
+// Handy for debugging in the browser console and for scripted UI checks.
+Object.assign(window, { swd: { data, view, playback, explore, intro, game, rockets, launches, sites, heatmap, audio } });

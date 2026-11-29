@@ -2,7 +2,7 @@
 name: Deploy to GitHub Pages
 on:
   push:
-    branches: [experimental-redesign-1]
+    branches: [main, experimental-redesign-1]
   workflow_dispatch:
 permissions:
   contents: read

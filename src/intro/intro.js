@@ -16,7 +16,7 @@ export function createIntro({ data, view, launches, playback }) {
   const n = data.launches.n;
   const captions = [
     { y: data.minYear, kicker: `${data.minYear}`, title: 'One rocket', focus: [46, 64], dist: 3.6,
-      text: 'The dataset begins with a single launch. Every point you will see is a payload in orbit, every red flash a failure.' },
+      text: 'It begins with a single launch. Every point you will see is a payload in orbit, every red flash a failure.' },
     ...levels.map((lv, i) => ({
       y: i === 0 ? data.minYear + 3 : lv.from,
       kicker: `${lv.from}–${lv.to}`,
@@ -26,10 +26,10 @@ export function createIntro({ data, view, launches, playback }) {
       dist: [4.1, 3.9, OVERVIEW, 4.1][i],
     })),
     { y: story.chinaOverRussia, kicker: `${story.chinaOverRussia}`, title: 'China takes the lead', focus: [36, 105], dist: 3.9,
-      text: 'For the first time, China launches more rockets than Russia, according to the dataset.' },
+      text: 'For the first time, China launches more rockets than Russia.' },
   ].sort((a, b) => a.y - b.y);
   const ending = { kicker: `${data.minYear}–${data.maxYear}`, title: `${fmt(n)} launches later`,
-    text: 'The sky is full. Can you tell the decades apart? Play Guess the Sky, or explore every launch yourself.' };
+    text: 'The sky is full. Think you know how it got here? Draw it, then see what the data says.' };
 
   let active = false;
   let shown = -1;

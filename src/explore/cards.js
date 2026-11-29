@@ -78,7 +78,7 @@ export function siteCard(data, si, { timeY, filter }) {
     <p class="legend">${orbitParts.slice(0, 4).map(([o, c, col]) => `<span><i style="background:${col}"></i>${esc(o)} ${pctStr(c, n)}</span>`).join('')}</p>
     <h4>Launches per year</h4>
     ${seriesSvg(perYear, years, timeY, BLOC_COLORS[Math.max(0, mainBloc)])}
-    <p class="source">According to the dataset, filters applied.</p>`;
+    <p class="source">Filters applied.</p>`;
   return { title: s.name, subtitle: 'Launch site', rows, html };
 }
 
@@ -103,6 +103,6 @@ export function launchCard(data, i) {
   const badge = failed
     ? `<p class="badge" style="--c:${FAIL_COLOR}">Failed</p>`
     : `<p class="badge" style="--c:${BLOC_COLORS[L.bloc[i]]}">Reached ${esc(cats.orbit[L.orbit[i]])}</p>`;
-  const html = `${badge}${rowsHtml(rows)}<p class="source">Launch ${esc(L.id[i])}, according to the dataset.</p>`;
+  const html = `${badge}${rowsHtml(rows)}<p class="source">Launch ${esc(L.id[i])}</p>`;
   return { title: `${r.name}, ${L.year[i]}`, subtitle: 'Launch', rows, html };
 }

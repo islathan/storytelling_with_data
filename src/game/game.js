@@ -201,7 +201,7 @@ export function createGame({ data, view, launches, playback, audio, toast }) {
       return `<li><span class="tile">${tile(s.scores[i])}</span><b>${y}</b><span class="muted">you said ${s.guesses[i]}${off ? ` · ${off} off` : ' · exact'}</span><b class="pts">${fmt(s.scores[i])}</b></li>`;
     }).join('');
     $('g-sum-next').textContent = s.mode === 'daily' ? `A new sky every day. Next: #${d.number + 1}.` : '';
-    s.share = shareText({ number: s.mode === 'daily' ? d.number : null, total, scores: s.scores, url: `${location.origin}${location.pathname}#play` });
+    s.share = shareText({ number: s.mode === 'daily' ? d.number : null, total, scores: s.scores, url: `${location.origin}${location.pathname}#sky` });
     showOnly('g-summary');
     $('g-share').focus({ preventScroll: true });
   }
@@ -275,7 +275,7 @@ export function createGame({ data, view, launches, playback, audio, toast }) {
   $('g-share').addEventListener('click', () => share(s.share));
   $('g-daily-share').addEventListener('click', () => {
     const d = load();
-    share(shareText({ number: today().number, total: d.total, scores: d.scores, url: `${location.origin}${location.pathname}#play` }));
+    share(shareText({ number: today().number, total: d.total, scores: d.scores, url: `${location.origin}${location.pathname}#sky` }));
   });
 
   return {

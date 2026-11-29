@@ -2,8 +2,10 @@
 // Modes: the intro story (#), the game (#play) and explore (#explore), switched by the
 // URL hash so every mode has a shareable link. Uses top-level await, which is why
 // vite.config.js sets build.target to es2022.
-import '@fontsource-variable/inter';
-import '@fontsource-variable/space-grotesk';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource-variable/inter-tight';
+import '@fontsource-variable/jetbrains-mono';
 import { createView } from './scene/camera.js';
 import { createGlobe, createStars } from './scene/globe.js';
 import { createLaunchPoints } from './scene/launches.js';
@@ -16,6 +18,7 @@ import { createPlayback } from './explore/playback.js';
 import { createExplore } from './explore/explore.js';
 import { createIntro } from './intro/intro.js';
 import { createGame } from './game/game.js';
+import { createDraw } from './draw/draw.js';
 import { loadData, createFilter } from './data.js';
 import { BLOC_COLORS, FAIL_COLOR } from './lib/colors.js';
 
@@ -50,6 +53,7 @@ rockets.onFire = (r) => audio.rocket(r);
 const syncSound = () => {
   $('sound').classList.toggle('off', audio.muted);
   $('sound').setAttribute('aria-pressed', String(!audio.muted));
+  $('sound-state').textContent = audio.muted ? 'Off' : 'On';
   $('sound').title = audio.muted ? 'Sound on (M)' : 'Sound off (M)';
 };
 const toggleSound = () => { audio.setMuted(!audio.muted); syncSound(); };
@@ -82,15 +86,17 @@ const playback = createPlayback({ data, launches, rockets, getFilter: () => (cur
 explore = createExplore({ data, view, launches, playback, sites, shells, heatmap });
 const intro = createIntro({ data, view, launches, playback });
 const game = createGame({ data, view, launches, playback, audio, toast });
-const modes = { intro, game, explore };
-const routes = { '': 'intro', '#play': 'game', '#explore': 'explore' };
+const draw = createDraw({ data, view, launches, playback, audio, toast });
+const modes = { intro, draw, game, explore };
+const routes = { '': 'intro', '#play': 'draw', '#sky': 'game', '#explore': 'explore' };
 
 function route() {
   const name = routes[location.hash] ?? 'intro';
   if (name === current) return;
   modes[current]?.leave();
   current = name;
-  document.querySelectorAll('#nav a[data-mode]').forEach((a) => a.setAttribute('aria-current', a.dataset.mode === name ? 'page' : 'false'));
+  const tab = name === 'game' ? 'draw' : name; // the daily sky lives under Play too
+  document.querySelectorAll('#nav a[data-mode]').forEach((a) => a.setAttribute('aria-current', a.dataset.mode === tab ? 'page' : 'false'));
   sites.group.visible = name === 'explore'; // markers are for clicking; elsewhere the rockets show the sites
   modes[name].enter();
 }
@@ -99,6 +105,18 @@ route();
 
 // Reveal the page once the first frames are drawn.
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
+
+// Camera position as a coordinate readout (bottom right), a small instrument detail.
+const coordsEl = $('coords');
+let coordsFrame = 0;
+function updateCoords() {
+  const p = view.camera.position;
+  const r = p.length();
+  const lat = (Math.asin(p.y / r) * 180) / Math.PI;
+  const lon = ((((Math.atan2(p.z, -p.x) * 180) / Math.PI - 180) % 360) + 540) % 360 - 180;
+  const f = (v, w) => Math.abs(v).toFixed(2).padStart(w, '0');
+  coordsEl.textContent = `${lat >= 0 ? 'N' : 'S'} ${f(lat, 5)}°  ${lon >= 0 ? 'E' : 'W'} ${f(lon, 6)}°  ALT ${r.toFixed(2)} R`;
+}
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -109,11 +127,13 @@ renderer.setAnimationLoop(() => {
   playback.update(dt, now);
   intro.update(now);
   game.update(now);
+  draw.update(now);
   rockets.update(now);
   sites.update(view.camera);
   view.update();
+  if (++coordsFrame % 6 === 0) updateCoords();
   view.render();
 });
 
 // Handy for debugging in the browser console and for scripted UI checks.
-Object.assign(window, { swd: { data, view, playback, explore, intro, game, rockets, launches, sites, heatmap, audio } });
+Object.assign(window, { swd: { data, view, playback, explore, intro, game, draw, rockets, launches, sites, heatmap, audio } });

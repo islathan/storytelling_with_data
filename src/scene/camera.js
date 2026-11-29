@@ -16,7 +16,7 @@ export function createView(canvas) {
   const small = Math.min(innerWidth, innerHeight) < 700;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
-  renderer.setClearColor(0x02040a);
+  renderer.setClearColor(0x000000); // the output pass lifts dark linear values, so true black reads as ink
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
   camera.position.set(0, 1.4, 4.6);
@@ -41,7 +41,7 @@ export function createView(canvas) {
   // Bloom makes the launch points and rocket trails glow. Half resolution keeps it cheap.
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.12);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 0.2);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 

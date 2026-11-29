@@ -5,8 +5,9 @@ Every launch in the [Space Missions and 7500 Launches](https://www.kaggle.com/da
 The site has three modes, each with its own link:
 
 - **Story** (`#`, the landing page): an autoplaying replay of 1957–2024 with a year counter, a live launch count and chapter captions (The Race, Cold War Routine, The Slump, The New Boom) that move the camera. Loops after a pause on the full sky.
-- **Play** (`#play`): *Guess the Sky*. Five rounds, each showing the sky at a secret year while that year's launches replay. Read the sky (how full is it, which colors are launching, how many launches so far) and place the year on a timeline that shows launches per year. Points fall off with the distance (1,000 for the exact year). A **daily sky** gives everyone the same five years that day and a shareable emoji result; practice runs are random.
-- **Explore** (`#explore`): timeline playback with chapter bands, filters (country, outcome, orbit, mission type, era), detail cards for sites and single launches, a heatmap of launch activity and site clusters when zoomed out.
+- **Play** (`#play`): *Draw the Space Race*. Four rounds in the "You Draw It" style: draw what you think happened (launches per year, share of failures, Soviet/Russian share, crewed launches), then the globe replays history, filtered to that round, while the real line draws itself over yours. You get an accuracy score, the shaded gap, your biggest miss and one sentence on what the data says. The summary shows all four guesses against reality, with a shareable text and a 1200×630 result image.
+- **Daily sky** (`#sky`, linked from Play): *Guess the Sky*. Five rounds, each showing the sky at a secret year while that year's launches replay; place the year on a timeline of launches per year. The same five years for everyone each day, with a shareable emoji result.
+- **Explore** (`#explore`): timeline playback with chapter bands, filters (country, outcome, crewed, orbit, mission type, era), a *Trends* line chart of launches per year by country (follows the filters and the timeline; hover for numbers, click to jump to a year), detail cards for sites and single launches, a heatmap of launch activity and site clusters when zoomed out.
 
 The concepts are in `concepts/`, the implementation history in `PLAN.md`.
 
@@ -34,9 +35,10 @@ npm run dev
 ## Controls
 
 - **Globe:** drag to rotate, scroll or pinch to zoom.
-- **Play:** drag on the timeline (or ←/→, Shift for 10 years), Enter to lock in and continue.
+- **Play:** draw with mouse, pen or finger from 1962 to 2024 (draw over a part again to correct it), then *Show me what happened*; Enter also reveals and continues.
+- **Daily sky:** drag on the timeline (or ←/→, Shift for 10 years), Enter to lock in and continue.
 - **Explore:** click a launch site to fly there and open its card, click a point for that launch. Space or ▶ plays the timeline (½× to 4×). Top right: orbit shells, labels, heatmap. On phones, filters open from the *Filters* button.
-- **Sound** is off by default; the speaker button or **M** turns it on (remembered). The **i** button explains the data and its caveats.
+- **Sound** is off by default; the speaker button or **M** turns it on (remembered). It is all synthesized in the browser (space ambience, rocket rumble, effects), so there are no audio files and nothing to license. The **i** button explains the data and its caveats.
 
 ## Project layout
 
@@ -45,7 +47,8 @@ npm run dev
 - `src/main.js`: boot, mode router (URL hash), render loop
 - `src/scene/*`: renderer with bloom, camera and flights, globe (dot-matrix land, atmosphere, stars), launch points, rockets, orbit shells, sites and clusters, heatmap
 - `src/intro/intro.js`: the Story landing page
-- `src/game/*`: Guess the Sky (`game.js`) and its pure rules (`rules.js`, tested in `test/`)
+- `src/draw/*`: Draw the Space Race: `rounds.js` (the four rounds computed from the data), `chart.js` (SVG drawing chart), `draw.js` (game flow, globe reveal, sharing), `rules.js` (pure scoring, tested in `test/draw.test.mjs`)
+- `src/game/*`: Guess the Sky (`game.js`) and its pure rules (`rules.js`, tested in `test/rules.test.mjs`)
 - `src/explore/*`: explore mode (filters, timeline, detail cards, playback shared by all modes)
 - `src/facts.js`: what the dataset says about one year (used by the game's result card)
 - `src/audio.js`: synthesized sound effects and ambient drone (no audio files); `src/lib/*`: colors, histogram, seeded random
@@ -53,4 +56,4 @@ npm run dev
 
 ## Data notes
 
-The dataset is partly synthetic, so everything on the site describes what the dataset says, not verified space history. Examples: a crewed "Juno I" launch in 1988, Sputnik's fuel listed as LOX/LH2, a New Zealand launch site as the busiest US site in 1957–1969, and more crewed launches in the 1960s than in 2010–2024. Launch cost is missing for about 64% of launches and is not used. Per-site and per-organization totals in the source files don't match the launch list, so all counts are recomputed from `launches.csv`.
+The site presents the dataset as it is, without caveats in the UI (a team decision for this branch). For developers: the dataset is partly synthetic, so its figures are not verified space history. Examples: a crewed "Juno I" launch in 1988, Sputnik's fuel listed as LOX/LH2, a New Zealand launch site as the busiest US site in 1957–1969, and more crewed launches in the 1960s than in 2010–2024. Launch cost is missing for about 64% of launches and is not used. Per-site and per-organization totals in the source files don't match the launch list, so all counts are recomputed from `launches.csv`.

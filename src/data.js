@@ -84,6 +84,7 @@ export function createFilter(data) {
     missionMask: all(data.cats.mission_type.length),
     eraMask: all(data.cats.rocket_era.length),
     outcome: OUTCOME.ALL,
+    crewedOnly: false,
   };
 }
 
@@ -94,6 +95,7 @@ export function passesFilter(data, f, i) {
     ((f.orbitMask >> L.orbit[i]) & 1) === 1 &&
     ((f.missionMask >> L.mission_type[i]) & 1) === 1 &&
     ((f.eraMask >> L.rocket_era[i]) & 1) === 1 &&
-    (f.outcome === OUTCOME.ALL || (f.outcome === OUTCOME.SUCCESS) === (L.success[i] === 1))
+    (f.outcome === OUTCOME.ALL || (f.outcome === OUTCOME.SUCCESS) === (L.success[i] === 1)) &&
+    (!f.crewedOnly || L.crewed[i] === 1)
   );
 }

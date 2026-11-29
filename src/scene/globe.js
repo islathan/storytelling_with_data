@@ -37,8 +37,9 @@ function ocean() {
         void main() {
           float light = smoothstep(-0.35, 1.0, dot(vWorldN, uSun));
           float rim = pow(1.0 - max(dot(vN, vView), 0.0), 2.5);
-          vec3 c = mix(vec3(0.008, 0.014, 0.035), vec3(0.03, 0.065, 0.14), light);
-          c += vec3(0.12, 0.28, 0.6) * rim * 0.55;
+          // linear values: the output pass converts to sRGB, which lifts darks a lot
+          vec3 c = mix(vec3(0.0015, 0.0015, 0.0018), vec3(0.011, 0.011, 0.012), light); // ink, lit side slightly lifted
+          c += vec3(0.55, 0.55, 0.53) * rim * 0.06;
           gl_FragColor = vec4(c, 1.0);
         }`,
     }),
@@ -69,7 +70,7 @@ function landDots(flat) {
       void main() {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        vec3 c = mix(vec3(0.09, 0.16, 0.32), vec3(0.32, 0.5, 0.86), vLight);
+        vec3 c = mix(vec3(0.025, 0.025, 0.025), vec3(0.3, 0.29, 0.27), vLight); // warm grey, like print on paper (linear)
         gl_FragColor = vec4(c, 1.0 - smoothstep(0.3, 0.5, d));
       }`,
   }));
@@ -85,7 +86,7 @@ function coastlines(lines) {
   }
   return new THREE.LineSegments(
     new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: 0x2d4f8f, transparent: true, opacity: 0.35 }),
+    new THREE.LineBasicMaterial({ color: 0x8a8880, transparent: true, opacity: 0.22 }),
   );
 }
 
@@ -111,7 +112,7 @@ function atmosphere() {
         void main() {
           float k = dot(vNormal, vView);
           float glow = pow(smoothstep(0.0, 0.62, k), 2.2) * (1.0 - smoothstep(0.62, 0.95, k));
-          gl_FragColor = vec4(vec3(0.3, 0.55, 1.0), glow * 0.75);
+          gl_FragColor = vec4(vec3(0.85, 0.85, 0.82), glow * 0.16);
         }`,
     }),
   );
@@ -128,10 +129,9 @@ export function createStars(count = 3500) {
     v.set(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
     if (v.lengthSq() > 1 || v.lengthSq() < 0.01) { i--; continue; }
     v.setLength(70 + rand() * 30).toArray(pos, i * 3);
-    const b = 0.25 + rand() ** 3 * 0.9;
-    const warm = rand();
-    col.set([b * (0.85 + warm * 0.15), b * 0.9, b * (1.05 - warm * 0.15)], i * 3);
-    size[i] = 0.6 + rand() ** 4 * 2.2;
+    const b = 0.18 + rand() ** 3 * 0.6;
+    col.set([b, b, b * 0.97], i * 3);
+    size[i] = 0.6 + rand() ** 4 * 1.6;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

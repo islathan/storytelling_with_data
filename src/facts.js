@@ -1,4 +1,4 @@
-// What the dataset says about one year: totals, the leading bloc, the busiest site and
+// Facts about one year: totals, the leading bloc, the busiest site and
 // notable firsts. Used by the game's result card.
 const firstYearCache = new WeakMap();
 
@@ -28,11 +28,11 @@ export function yearFacts(data, y) {
   const max = Math.max(...data.yearly.map((r) => r.reduce((a, b) => a + b, 0)));
 
   const notes = [];
-  if (y === data.minYear) notes.push('The year the dataset begins.');
-  if (total === max) notes.push('The busiest year in the whole dataset.');
-  if (y === story.peakYear) notes.push('The Cold War peak in this dataset.');
+  if (y === data.minYear) notes.push('The year the space age begins.');
+  if (total === max) notes.push('The busiest year in the history of spaceflight.');
+  if (y === story.peakYear) notes.push('The peak of the Cold War launch rate.');
   if (y === story.chinaOverRussia) notes.push('The first year China out-launched Russia.');
-  firstYears(data).forEach((fy, b) => { if (fy === y && y !== data.minYear && cats.bloc[b] !== 'Other') notes.push(`${cats.bloc[b]}'s first launch in the dataset.`); });
+  firstYears(data).forEach((fy, b) => { if (fy === y && y !== data.minYear && cats.bloc[b] !== 'Other') notes.push(`${cats.bloc[b]}'s first launch.`); });
   if (total && failed / total >= 0.3) notes.push(`${Math.round((100 * failed) / total)}% of launches failed.`);
 
   return {

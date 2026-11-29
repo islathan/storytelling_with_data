@@ -22,6 +22,7 @@ export function createLaunchPoints(data, renderer) {
   geo.setAttribute('aMission', new THREE.BufferAttribute(attr((i) => L.mission_type[i]), 1));
   geo.setAttribute('aEra', new THREE.BufferAttribute(attr((i) => L.rocket_era[i]), 1));
   geo.setAttribute('aFailed', new THREE.BufferAttribute(attr((i) => 1 - L.success[i]), 1));
+  geo.setAttribute('aCrewed', new THREE.BufferAttribute(attr((i) => L.crewed[i]), 1));
   geo.setAttribute('aEscape', new THREE.BufferAttribute(attr((i) => (L.success[i] && data.orbitEscape[L.orbit[i]] ? 1 : 0)), 1));
 
   const uniforms = {
@@ -32,6 +33,7 @@ export function createLaunchPoints(data, renderer) {
     uMissionMask: { value: 0 },
     uEraMask: { value: 0 },
     uOutcome: { value: 0 },
+    uCrewedOnly: { value: 0 },
     uSize: { value: 5 * renderer.getPixelRatio() },
     uDim: { value: 1 }, // global brightness, the game dims the sky during reveals
   };
@@ -44,8 +46,8 @@ export function createLaunchPoints(data, renderer) {
     vertexColors: true,
     // Compiled as GLSL ES 3.00 by three r170 (WebGLProgram.js), so int bit ops work.
     vertexShader: /* glsl */ `
-      attribute float aT, aBloc, aOrbit, aMission, aEra, aFailed, aEscape;
-      uniform float uTimeY, uTravel, uSize;
+      attribute float aT, aBloc, aOrbit, aMission, aEra, aFailed, aEscape, aCrewed;
+      uniform float uTimeY, uTravel, uSize, uCrewedOnly;
       uniform int uBlocMask, uOrbitMask, uMissionMask, uEraMask, uOutcome;
       varying vec3 vColor; varying float vFresh;
       bool bit(int mask, float i) { return ((mask >> int(i + 0.5)) & 1) == 1; }
@@ -53,7 +55,8 @@ export function createLaunchPoints(data, renderer) {
         float age = uTimeY - (aT + (aFailed > 0.5 ? 0.5 : 1.0) * uTravel);
         bool ok = age >= 0.0 && aEscape < 0.5
           && bit(uBlocMask, aBloc) && bit(uOrbitMask, aOrbit) && bit(uMissionMask, aMission) && bit(uEraMask, aEra)
-          && (uOutcome == 0 || (uOutcome == 1 && aFailed < 0.5) || (uOutcome == 2 && aFailed > 0.5));
+          && (uOutcome == 0 || (uOutcome == 1 && aFailed < 0.5) || (uOutcome == 2 && aFailed > 0.5))
+          && (uCrewedOnly < 0.5 || aCrewed > 0.5);
         vColor = color;
         vFresh = ok ? exp(-age * 4.0) : 0.0; // newly arrived points flare up briefly
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -83,6 +86,7 @@ export function createLaunchPoints(data, renderer) {
       uniforms.uMissionMask.value = f.missionMask;
       uniforms.uEraMask.value = f.eraMask;
       uniforms.uOutcome.value = f.outcome;
+      uniforms.uCrewedOnly.value = f.crewedOnly ? 1 : 0;
     },
   };
 }

@@ -6,6 +6,7 @@ import { createFilter, passesFilter } from '../data.js';
 import { R } from '../scene/globe.js';
 import { BLOC_COLORS } from '../lib/colors.js';
 import { drawHistogram } from '../lib/histogram.js';
+import { createLineChart } from './linechart.js';
 import { siteCard, launchCard } from './cards.js';
 import { HEAT_WINDOW_YEARS } from '../scene/heatmap.js';
 
@@ -60,9 +61,23 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
 
   const outcomeButtons = [...$('f-outcome').querySelectorAll('button')];
   outcomeButtons.forEach((b) => b.addEventListener('click', () => { filter.outcome = +b.dataset.v; applyFilter(); }));
+  const crewButtons = [...$('f-crew').querySelectorAll('button')];
+  crewButtons.forEach((b) => b.addEventListener('click', () => { filter.crewedOnly = b.dataset.v === '1'; applyFilter(); }));
 
   $('reset').addEventListener('click', () => { Object.assign(filter, createFilter(data)); applyFilter(); });
   $('filters-toggle').addEventListener('click', () => document.body.classList.toggle('filters-open')); // small screens
+
+  // --- trends chart: launches per year by bloc for the current filters ------------
+  const trends = createLineChart($('trends'), data, {
+    onSeek: (y) => { playback.play(false); playback.seek(y); },
+    onToggleBloc: (b) => { filter.blocMask ^= 1 << b; applyFilter(); },
+  });
+  function updateTrends() {
+    const perBloc = cats.bloc.map(() => new Array(data.years.length).fill(0));
+    const all = { ...filter, blocMask: (1 << cats.bloc.length) - 1 }; // count every bloc, the chart hides the off ones
+    for (let i = 0; i < L.n; i++) if (passesFilter(data, all, i)) perBloc[L.bloc[i]][L.year[i] - data.minYear]++;
+    trends.setSeries(perBloc, filter.blocMask);
+  }
 
   function applyFilter() {
     chipGroups.forEach((fn) => fn());
@@ -70,7 +85,9 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
     const on = missionBoxes.filter((b) => b.checked).length;
     $('f-mission-count').textContent = on === missionBoxes.length ? '(all)' : `(${on}/${missionBoxes.length})`;
     outcomeButtons.forEach((b) => b.classList.toggle('on', +b.dataset.v === filter.outcome));
+    crewButtons.forEach((b) => b.classList.toggle('on', (b.dataset.v === '1') === filter.crewedOnly));
     launches.setFilter(filter);
+    updateTrends();
     updateStats();
     renderCard();
   }
@@ -91,7 +108,7 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
       siteTotal[L.site[i]]++;
       if (data.tY[i] > t - HEAT_WINDOW_YEARS) siteWindow[L.site[i]]++;
     }
-    $('stats').textContent = `${fmt(n)} launches · ${n ? Math.round((100 * ok) / n) : 0}% successful · according to the dataset`;
+    $('stats').textContent = `${fmt(n)} launches · ${n ? Math.round((100 * ok) / n) : 0}% successful`;
     sites.setCounts(siteTotal);
     heatmap.setCounts(siteWindow);
   }
@@ -131,6 +148,7 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
   playback.onChange(() => {
     const y = Math.floor(playback.timeY);
     $('year-out').textContent = y;
+    trends.setTime(playback.timeY);
     if (!dragging) time.value = playback.timeY;
     $('play').classList.toggle('is-playing', playback.playing);
     $('play').setAttribute('aria-label', playback.playing ? 'Pause' : 'Play');
@@ -248,6 +266,9 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
     });
   }
   toggle('t-shells', (on) => (shells.visible = on));
+  const setTrends = (on) => { $('trends').hidden = !on; document.body.classList.toggle('trends-open', on); };
+  toggle('t-chart', setTrends);
+  if (innerWidth > 1100) $('t-chart').click(); // open by default where there is room
   toggle('t-labels', (on) => sites.setLabelsVisible(on));
   let heatOn = false;
   const setHeat = (on) => {

@@ -5,9 +5,9 @@ Every launch in the [Space Missions and 7500 Launches](https://www.kaggle.com/da
 The site has three modes, each with its own link:
 
 - **Story** (`#`, the landing page): an autoplaying replay of 1957–2024 with a year counter, a live launch count and chapter captions (The Race, Cold War Routine, The Slump, The New Boom) that move the camera. Loops after a pause on the full sky.
-- **Play** (`#play`): *Draw the Space Race*. Four rounds in the "You Draw It" style: draw what you think happened (launches per year, share of failures, Soviet/Russian share, crewed launches), then the globe replays history, filtered to that round, while the real line draws itself over yours. You get an accuracy score, the shaded gap, your biggest miss and one sentence on what the data says. Round 4 is the twist: the dataset's crewed launches contradict real history, so it isn't scored, and players who drew it lower than the data "beat the data". The summary shows all four guesses against reality, with a shareable text and a 1200×630 result image.
+- **Play** (`#play`): *Draw the Space Race*. Four rounds in the "You Draw It" style: draw what you think happened (launches per year, share of failures, Soviet/Russian share, crewed launches), then the globe replays history, filtered to that round, while the real line draws itself over yours. You get an accuracy score, the shaded gap, your biggest miss and one sentence on what the data says. The summary shows all four guesses against reality, with a shareable text and a 1200×630 result image.
 - **Daily sky** (`#sky`, linked from Play): *Guess the Sky*. Five rounds, each showing the sky at a secret year while that year's launches replay; place the year on a timeline of launches per year. The same five years for everyone each day, with a shareable emoji result.
-- **Explore** (`#explore`): timeline playback with chapter bands, filters (country, outcome, crewed, orbit, mission type, era), detail cards for sites and single launches, a heatmap of launch activity and site clusters when zoomed out.
+- **Explore** (`#explore`): timeline playback with chapter bands, filters (country, outcome, crewed, orbit, mission type, era), a *Trends* line chart of launches per year by country (follows the filters and the timeline; hover for numbers, click to jump to a year), detail cards for sites and single launches, a heatmap of launch activity and site clusters when zoomed out.
 
 The concepts are in `concepts/`, the implementation history in `PLAN.md`.
 
@@ -38,7 +38,7 @@ npm run dev
 - **Play:** draw with mouse, pen or finger from 1962 to 2024 (draw over a part again to correct it), then *Show me what happened*; Enter also reveals and continues.
 - **Daily sky:** drag on the timeline (or ←/→, Shift for 10 years), Enter to lock in and continue.
 - **Explore:** click a launch site to fly there and open its card, click a point for that launch. Space or ▶ plays the timeline (½× to 4×). Top right: orbit shells, labels, heatmap. On phones, filters open from the *Filters* button.
-- **Sound** is off by default; the speaker button or **M** turns it on (remembered). The **i** button explains the data and its caveats.
+- **Sound** is off by default; the speaker button or **M** turns it on (remembered). It is all synthesized in the browser (space ambience, rocket rumble, effects), so there are no audio files and nothing to license. The **i** button explains the data and its caveats.
 
 ## Project layout
 
@@ -56,4 +56,4 @@ npm run dev
 
 ## Data notes
 
-The dataset is partly synthetic, so everything on the site describes what the dataset says, not verified space history. Examples: a crewed "Juno I" launch in 1988, Sputnik's fuel listed as LOX/LH2, a New Zealand launch site as the busiest US site in 1957–1969, and more crewed launches in the 1960s than in 2010–2024. Launch cost is missing for about 64% of launches and is not used. Per-site and per-organization totals in the source files don't match the launch list, so all counts are recomputed from `launches.csv`.
+The site presents the dataset as it is, without caveats in the UI (a team decision for this branch). For developers: the dataset is partly synthetic, so its figures are not verified space history. Examples: a crewed "Juno I" launch in 1988, Sputnik's fuel listed as LOX/LH2, a New Zealand launch site as the busiest US site in 1957–1969, and more crewed launches in the 1960s than in 2010–2024. Launch cost is missing for about 64% of launches and is not used. Per-site and per-organization totals in the source files don't match the launch list, so all counts are recomputed from `launches.csv`.

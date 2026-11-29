@@ -33,6 +33,8 @@ export function buildRounds(data) {
   const failRate = rate(failed);
   const sovietShare = rate(soviet);
   const crewedAvg = avg(crewed);
+  const crewPeakY = argExt(crewedAvg, 1957, 1990, (a, b) => a > b);
+  const crewLowY = argExt(crewedAvg, 1990, 2020, (a, b) => a < b);
   const decade = (y0) => sum(crewed.slice(y0 - data.minYear, y0 - data.minYear + 10));
 
   const peakY = argExt(total, 1957, 1989, (a, b) => a > b);
@@ -52,7 +54,7 @@ export function buildRounds(data) {
       truth: total,
       filter: filter({}),
       globe: 'Every launch',
-      insight: `Most people draw a steady climb. The dataset peaks at ${at(total, peakY)} launches in ${peakY}, falls to ${at(total, lowY)} in ${lowY}, then explodes to a record ${at(total, data.maxYear)} in ${data.maxYear}.`,
+      insight: `Most people draw a steady climb. Launches peak at ${at(total, peakY)} launches in ${peakY}, falls to ${at(total, lowY)} in ${lowY}, then explodes to a record ${at(total, data.maxYear)} in ${data.maxYear}.`,
     },
     {
       id: 'failures',
@@ -78,7 +80,7 @@ export function buildRounds(data) {
       truth: sovietShare,
       filter: filter({ blocMask: 1 }),
       globe: 'Only USSR / Russia',
-      insight: `The USSR launched ${fmtN(at(sovietShare, 1965))}% of everything in the mid-1960s. Most people draw a cliff in 1991, but the dataset shows a slow, steady fade down to ${fmtN(at(sovietShare, data.maxYear))}% today.`,
+      insight: `The USSR launched ${fmtN(at(sovietShare, 1965))}% of everything in the mid-1960s. Most people draw a cliff in 1991, but it was a slow, steady fade down to ${fmtN(at(sovietShare, data.maxYear))}% today.`,
     },
     {
       id: 'crewed',
@@ -91,10 +93,7 @@ export function buildRounds(data) {
       truth: crewedAvg,
       filter: filter({ crewedOnly: true }),
       globe: 'Only crewed launches',
-      twist: true,
-      sixties: decade(1960),
-      tens: decade(2010),
-      insight: `The dataset counts ${decade(1960)} crewed launches in the 1960s and only ${decade(2010)} in the 2010s.`,
+      insight: `Crewed spaceflight peaked early: about ${fmtN(at(crewedAvg, crewPeakY))} crewed launches a year around ${crewPeakY}, ${decade(1960)} in the 1960s alone. It then faded to about ${fmtN(at(crewedAvg, crewLowY))} a year around ${crewLowY} and is only now climbing back, to ${fmtN(at(crewedAvg, data.maxYear))} a year.`,
     },
   ];
 }

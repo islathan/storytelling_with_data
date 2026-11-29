@@ -57,7 +57,7 @@ export function biggestMiss(guess, truth, start) {
 const RANKS = [[0.85, 'Space historian'], [0.7, 'Mission specialist'], [0.55, 'Rocket enthusiast'], [0, 'Fresh recruit']];
 export const rank = (acc) => RANKS.find(([min]) => acc >= min)[1];
 
-/** Average of the scored rounds (null = not scored, e.g. skipped or the twist round). */
+/** Average of the scored rounds (null = not scored). */
 export function total(scores) {
   const s = scores.filter((v) => v !== null);
   return s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0;
@@ -67,5 +67,5 @@ export const pct = (v) => `${Math.round(v * 100)}%`;
 
 export function shareText({ rounds, scores, url }) {
   const parts = rounds.map((r, i) => (scores[i] === null ? null : `${r.short} ${pct(scores[i])}`)).filter(Boolean);
-  return `Orbit of History · Draw the Space Race\n${parts.join(' · ')}\nI got ${pct(total(scores))} right, and caught the dataset lying 🕵️\n${url}`;
+  return `Orbit of History · Draw the Space Race\n${parts.join(' · ')}\nI got ${pct(total(scores))} right. How well do you know the space race? 🚀\n${url}`;
 }

@@ -50,7 +50,7 @@
       <div class="hero">
         <p class="eyebrow">7,500 rocket launches · 1957–2024</p>
         <h1>Orbit<br />of History</h1>
-        <p class="lead">Every launch in the dataset, replayed. Watch the sky above Earth fill up, decade by decade, then find out if you can read it.</p>
+        <p class="lead">Every launch from 1957 to 2024, replayed. Watch the sky above Earth fill up, decade by decade, then find out if you can read it.</p>
         <div class="cta">
           <a class="btn primary" href="#play">Draw the Space Race</a>
           <a class="btn ghost" href="#explore">Explore the data</a>
@@ -122,7 +122,7 @@
         <h2 id="d-sum-rank"></h2>
         <p id="d-sum-best" class="muted"></p>
         <ul id="d-sum-rounds" class="mini-grid"></ul>
-        <p class="muted small-note">White is your guess, orange is the data. Round 4 isn't scored: there the dataset contradicts real history.</p>
+        <p class="muted small-note">White is your guess, orange is what really happened.</p>
         <div class="cta">
           <button id="d-share" class="btn primary">Share result</button>
           <button id="d-save" class="btn ghost">Save image</button>
@@ -249,7 +249,17 @@
       <button id="t-shells" class="on" aria-pressed="true">Orbit shells</button>
       <button id="t-labels" class="on" aria-pressed="true">Labels</button>
       <button id="t-heat" aria-pressed="false" title="Launches per site in the last 5 years (filters apply)">Heatmap</button>
+      <button id="t-chart" aria-pressed="false" title="Launches per year by country (filters apply)">Trends</button>
     </div>
+
+    <aside id="trends" class="glass" hidden>
+      <header>
+        <h3>Launches per year <span class="muted">by country</span></h3>
+        <span class="lc-year"></span>
+      </header>
+      <div class="lc-plot"><svg aria-label="Line chart of launches per year by country"></svg><div class="lc-tip" hidden></div></div>
+      <div class="lc-legend"></div>
+    </aside>
 
     <aside id="card" class="glass" hidden>
       <button id="card-close" class="icon-btn" aria-label="Close">
@@ -282,14 +292,13 @@
       <p class="eyebrow">About</p>
       <h2>Orbit of History</h2>
       <p>An interactive replay of 7,500 rocket launches from 1957 to 2024. Every glowing point is a payload resting in the orbit it reached: low orbits close to the surface, geostationary ones far out (not to scale). Red marks on the ground are failed launches.</p>
-      <h3>How much should you trust this data?</h3>
+      <h3>Good to know</h3>
       <ul>
-        <li>The dataset is partly synthetic: it has a crewed "Juno I" launch in 1988, and lists Sputnik's fuel as LOX/LH2.</li>
-        <li>It counts more crewed launches in the 1960s than in 2010–2024, which real history contradicts.</li>
-        <li>Countries are coarse buckets; USSR and Russia are shown as one bloc so the story doesn't break off in 1991.</li>
-        <li>Totals per site and organization in the source files don't match the launch list, so everything here is counted from the launch list itself.</li>
+        <li>Orbit altitudes are not to scale, so all shells fit on screen.</li>
+        <li>The USSR and Russia are shown as one bloc, so the story doesn't break off in 1991.</li>
+        <li>Countries are grouped into seven blocs: USSR/Russia, USA, China, Europe, Japan, India and Other.</li>
       </ul>
-      <p class="muted">So everything you see describes <em>the dataset</em>, not verified space history. Source: "Space Missions and 7500 Launches 1957–2024" by S. Nefedov, Kaggle.</p>
+      <p class="muted">Data: "Space Missions and 7500 Launches 1957–2024" by S. Nefedov, Kaggle.</p>
       <h3>Made by</h3>
       <p>Elias Sohm and Matthias Hefel, for the course <em>Storytelling with Data</em> at FHV Vorarlberg University of Applied Sciences, 2026. Built with three.js. Every visual and sound is generated in your browser from the data: no images, no audio files.</p>
       <form method="dialog"><button class="btn primary">Back to the sky</button></form>

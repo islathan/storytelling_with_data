@@ -24,7 +24,7 @@ function makeLabel(text, className, position, center = [0, 0.5]) {
 export function createSites(data) {
   const group = new THREE.Group();
   const geo = new THREE.SphereGeometry(1, 12, 12);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xa9bce6 }); // not pure white, or bloom turns markers into suns
+  const mat = new THREE.MeshBasicMaterial({ color: 0x8496c2 }); // not pure white, or bloom turns markers into suns
   const meshes = data.sites.map((s, i) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.copy(latLonToVec3(s.lat, s.lon, R * 1.003));

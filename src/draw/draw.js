@@ -1,7 +1,6 @@
 // "Draw the Space Race" (the Play mode): four rounds where the player draws what they
 // think happened, then the globe replays history while the real line draws itself over
-// theirs. Round 4 is the twist: the dataset's crewed launches contradict real history,
-// so it isn't scored and the player "catches the data lying".
+// theirs.
 //
 // Phases: OFF -> START -> DRAW -> REVEAL -> RESULT -> ... -> SUMMARY.
 import { latLonToVec3 } from '../scene/globe.js';
@@ -68,7 +67,7 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
   function renderDots() {
     $('d-dots').innerHTML = rounds.map((_, i) => {
       const sc = s.scores[i];
-      const cls = i < s.scores.length ? (sc === null ? 'done twist' : `done t${sc >= 0.75 ? 3 : sc >= 0.5 ? 2 : 1}`) : i === s.round ? 'now' : '';
+      const cls = i < s.scores.length ? (sc === null ? 'done' : `done t${sc >= 0.75 ? 3 : sc >= 0.5 ? 2 : 1}`) : i === s.round ? 'now' : '';
       return `<i class="${cls}"></i>`;
     }).join('');
   }
@@ -82,7 +81,6 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     $('d-globe').textContent = `Globe: ${r.globe}`;
     $('d-actions').hidden = false;
     $('d-result').hidden = true;
-    $('d-panel').classList.remove('twist');
     chart.setRound(r);
     chart.setEnabled(true);
     syncReveal(chart.line);
@@ -116,36 +114,19 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     playback.seek(playback.end);
     chart.setTruthUntil(data.years.length - 1);
     const acc = guess ? accuracy(guess, r.truth, chart.start, r.yMax) : 0;
-    s.acc = r.twist ? null : guess ? acc : 0;
+    s.acc = guess ? acc : 0; // a skipped round counts as 0
     if (guess) chart.showMiss(biggestMiss(guess, r.truth, chart.start));
-    s.scores.push(r.twist ? null : s.acc);
+    s.scores.push(s.acc);
     renderDots();
     setPhase('RESULT');
 
     const last = s.round === rounds.length - 1;
     $('d-next').textContent = last ? 'See your results' : 'Next round →';
     $('d-result').hidden = false;
-    $('d-panel').classList.toggle('twist', !!r.twist);
-    if (r.twist) {
-      // How did the player's 1960s compare with the dataset's?
-      const yrs = (lo, hi) => [lo - data.minYear, hi - data.minYear];
-      const [a, b] = yrs(1962, 1969);
-      const mean = (arr) => arr.slice(a, b + 1).reduce((x, v) => x + v, 0) / (b - a + 1);
-      const beatData = guess && mean(guess) < mean(r.truth) * 0.6;
-      $('d-pct').textContent = '🕵️';
-      $('d-verdict').textContent = 'Plot twist: the data is wrong';
-      $('d-insight').innerHTML = `${r.insight} Real history counts only <b>a few dozen</b> crewed launches in the whole 1960s, and far more people fly today. `
-        + (beatData
-          ? 'You drew it lower than the dataset, so <b>your intuition beat the data</b>.'
-          : guess ? 'You trusted the data, and that is exactly how bad numbers spread.' : 'The dataset is partly synthetic, and here it shows.')
-        + ' <span class="muted">Like spinach\'s famous iron content, a wrong number repeated often enough starts to feel like knowledge. This round doesn\'t count.</span>';
-      audio.unlock();
-    } else {
-      $('d-pct').textContent = guess ? '0%' : '–';
-      $('d-verdict').textContent = !guess ? 'Skipped' : acc >= 0.85 ? 'Spot on!' : acc >= 0.7 ? 'Pretty close' : acc >= 0.5 ? 'Not bad' : 'The data surprised you';
-      $('d-insight').textContent = r.insight;
-      (guess && acc >= 0.6 ? audio.unlock : audio.miss)();
-    }
+    $('d-pct').textContent = guess ? '0%' : '–';
+    $('d-verdict').textContent = !guess ? 'Skipped' : acc >= 0.85 ? 'Spot on!' : acc >= 0.7 ? 'Pretty close' : acc >= 0.5 ? 'Not bad' : 'History surprised you';
+    $('d-insight').textContent = r.insight;
+    (guess && acc >= 0.6 ? audio.unlock : audio.miss)();
     $('d-next').focus({ preventScroll: true });
   }
 
@@ -168,10 +149,10 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     $('d-sum-rank').textContent = rank(t);
     $('d-sum-best').textContent = t > best && best ? `New personal best (was ${pct(best)})` : best ? `Your best: ${pct(Math.max(best, t))}` : '';
     $('d-sum-rounds').innerHTML = rounds.map((r, i) => `
-      <li class="${r.twist ? 'twist' : ''}">
+      <li>
         ${miniChart(r, s.guesses[i], chart.start)}
         <span class="label">${r.short}</span>
-        <b>${r.twist ? '🕵️ data lied' : s.guesses[i] ? pct(s.scores[i]) : 'skipped'}</b>
+        <b>${s.guesses[i] ? pct(s.scores[i]) : 'skipped'}</b>
       </li>`).join('');
     showOnly('d-summary');
     $('d-share').focus({ preventScroll: true });
@@ -205,7 +186,7 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
     g.fillText(rank(total(s.scores)), 60, 240);
     g.fillStyle = '#c3cee8';
     g.font = '400 24px "Inter Variable", sans-serif';
-    g.fillText('…and I caught the dataset lying.', 60, 285);
+    g.fillText('How well do you know the space race?', 60, 285);
     // four mini charts
     rounds.forEach((r, i) => {
       const x0 = 60 + (i % 2) * 560, y0 = 330 + Math.floor(i / 2) * 140, w = 520, h = 100;
@@ -230,7 +211,7 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
       }
       g.fillStyle = '#e9eefb';
       g.font = '600 18px "Inter Variable", sans-serif';
-      g.fillText(`${r.short}  ${r.twist ? '🕵️ data lied' : guess ? pct(s.scores[i]) : 'skipped'}`, x0 + 10, y0 + 26);
+      g.fillText(`${r.short}  ${guess ? pct(s.scores[i]) : 'skipped'}`, x0 + 10, y0 + 26);
     });
     g.fillStyle = '#8d9bbb';
     g.font = '400 18px "Inter Variable", sans-serif';
@@ -275,7 +256,7 @@ export function createDraw({ data, view, launches, playback, audio, toast }) {
       playback.advanceTo(year, now, { filter: (i) => passesFilter(data, f, i) });
       chart.setTruthUntil(year - data.minYear);
       if (p >= 1) result();
-    } else if (s.phase === 'RESULT' && s.acc !== null && s.guesses[s.round]) {
+    } else if (s.phase === 'RESULT' && s.guesses[s.round]) {
       const p = Math.min(1, t / COUNT_S);
       $('d-pct').textContent = pct(s.acc * (1 - (1 - p) ** 3));
     }

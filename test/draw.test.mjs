@@ -38,6 +38,6 @@ test('biggest miss, rank, total and share text', () => {
   const rounds = [{ short: 'Launches' }, { short: 'Failures' }, { short: 'Crewed' }];
   assert.equal(
     shareText({ rounds, scores: [0.81, 0.62, null], url: 'https://x.y/#play' }),
-    'Orbit of History · Draw the Space Race\nLaunches 81% · Failures 62%\nI got 72% right, and caught the dataset lying 🕵️\nhttps://x.y/#play',
+    'Orbit of History · Draw the Space Race\nLaunches 81% · Failures 62%\nI got 72% right. How well do you know the space race? 🚀\nhttps://x.y/#play',
   );
 });

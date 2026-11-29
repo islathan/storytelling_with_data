@@ -15,7 +15,7 @@ Matthias's redesign (branch `experimental-redesign-1`, merged into `main` on 202
 - **Play** (`#play`), "Draw the Space Race": the visitor draws 1962–2024 for four series (launches per year, failure share, USSR/Russia share, crewed launches) and then sees the real line, while the globe replays the matching launches. Prediction before reveal follows Kim et al. 2017 and the NYT "You Draw It". The daily side game "Guess the Sky" (`#sky`) asks for the year of a replayed sky.
 - **Explore** (`#explore`): as before, plus the crewed filter and a *Trends* line chart (launches per year by country).
 
-Removed with it: the Higher/Lower quiz with its 7×4 finale grid, and the phone controller with its QR lobby (it only worked under `npm run dev`, not on a static host). Changed look: dot-matrix land, monochrome globe, "mission archive" design with one accent colour, synthesized space ambience.
+Removed with it: the Higher/Lower quiz with its 7×4 finale grid. The phone controller was first removed (it only works under `npm run dev`, not on a static host) and then came back as **Play together** for Draw the Space Race: up to 8 phones join by QR and become drawing pads, the screen shows all lines at the reveal and leaderboards (local only). Changed look: dot-matrix land, monochrome globe, "mission archive" design with one accent colour, synthesized space ambience.
 
 ## Change 1 after v2: Higher/Lower quiz instead of the tapping game (2026-11, replaced again by change 2)
 
@@ -44,7 +44,8 @@ A checklist for the 2-minute reflection, comparing `v1_2026-10-07_submitted/` wi
 | Blender rockets (GLB) | Not used; rockets are GPU points with trails | dropped |
 | Demo via link without installation | Static build (`npm run build`), deployable anywhere | kept |
 | Not in v1 | Trends line chart in explore, daily game "Guess the Sky", synthesized sound | added |
-| Not in v1, built and removed again | Phone controller with QR (v2), tapping game (v2), Higher/Lower quiz (change 1) | dropped |
+| Not in v1 | Play together: up to 8 phones as drawing pads via QR, all lines and leaderboards on the big screen (local only, `npm run dev`) | added |
+| Not in v1, built and removed again | Phone controller for the whole app (v2), tapping game (v2), Higher/Lower quiz (change 1) | dropped |
 
 ### Interaction types from the brief
 
@@ -52,10 +53,10 @@ A checklist for the 2-minute reflection, comparing `v1_2026-10-07_submitted/` wi
 |---|---|---|
 | Spatial navigation | Camera flights to the chapter regions; the visitor can rotate the globe at any time | Rotate/zoom the 3D globe, camera flights to sites, clusters split when zooming in |
 | Filtering | Each Draw round filters the globe (all, failed only, USSR/Russia only, crewed only) | Country, outcome, crewed, orbit, mission type, era; timeline; Trends legend toggles blocs |
-| Detail on demand | Insight text after each Draw round, summary with mini charts | Site and launch cards, hover tooltips, Trends tooltip |
+| Detail on demand | Insight text after each Draw round, summary with mini charts; in Play together all players' lines and leaderboards | Site and launch cards, hover tooltips, Trends tooltip |
 | Heatmap / clusters | – | Surface heatmap of launch activity, site clusters |
 
-Reasons worth mentioning: the v2 tapping game failed in a real test on a phone; the quiz worked but asked for single numbers, while drawing asks for the whole curve and shows the gap between expectation and data (Kim et al. 2017); the phone controller could not run on a static host, and a link without installation was already the v1 goal; WebXR could only be shown in an emulator. The dataset's oddities (synthetic data, e.g. more crewed launches in 1957–1969 than in 2010–2024) show up in Draw round 4.
+Reasons worth mentioning: the v2 tapping game failed in a real test on a phone; the quiz worked but asked for single numbers, while drawing asks for the whole curve and shows the gap between expectation and data (Kim et al. 2017); the phone controller could not run on a static host, so it came back only as an optional local multiplayer mode while the website stays installation-free (the v1 goal); WebXR could only be shown in an emulator. The dataset's oddities (synthetic data, e.g. more crewed launches in 1957–1969 than in 2010–2024) show up in Draw round 4.
 
 ## v2 files
 

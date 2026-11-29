@@ -5,7 +5,7 @@ Sprecher: **E** = Elias, **M** = Matthias. Die Aufteilung ist ein Vorschlag, ein
 Bei normalem Sprechtempo (ca. 130 Wörter/min) ergibt der Text etwa 11–12 min. Zeiten sind Richtwerte.
 
 Vorbereitung:
-- `npm run dev` starten, Browser im Vollbild (1920×1080), Ton an (Taste M), Zoom 100 %.
+- `npm run dev` starten (für Play together: Handys im selben Netz/Hotspot, ggf. `sudo ufw allow 5173/tcp`), Browser im Vollbild (1920×1080), Ton an (Taste M), Zoom 100 %.
 - Explore-Filter vorher zurücksetzen (Seite neu laden).
 - Für die Reflexion: das v1-Konzept (`concepts/v1_2026-10-07_submitted/…pdf`) und die Tabelle aus `concepts/README.md` als Folie bereitlegen.
 
@@ -65,6 +65,10 @@ Zahlen im Text, die `scripts/prep-data.mjs` beim Build prüft: 7.500 Starts, 62 
 > *(Runde 4)* Die letzte Runde ist die Überraschung: Laut diesem Datensatz gab es in den 60ern 226 bemannte Starts, in den letzten 15 Jahren nur 120. Das stimmt mit der echten Geschichte nicht überein. Wie beim Spinat-Beispiel aus der Vorlesung zeigt das: Daten sind nicht automatisch Wahrheit.
 > *(Zusammenfassung)* Am Ende gibt es eine Punktzahl, Mini-Charts aller Runden und ein Bild zum Teilen.
 
+**Play together** (optional, falls Zeit; dafür ca. 30 s bei Guess the Sky kürzen). **Bild:** auf dem Play-Startscreen „Play together“, QR-Code mit einem oder zwei Handys scannen (gleiches WLAN oder Hotspot), eine Runde auf den Handys zeichnen.
+
+> Das Spiel geht auch zu mehreren: Der große Bildschirm zeigt einen QR-Code, bis zu acht Handys treten bei und werden zum Zeichenblock. Jeder zeichnet seine Linie auf dem Handy, der Bildschirm zeigt, wer schon fertig ist. Bei der Auflösung erscheinen alle Linien gleichzeitig über der echten Kurve, danach eine Rangliste. Das funktioniert lokal über den Entwicklungsserver, die öffentliche Website bleibt ohne Installation spielbar.
+
 ## 6. Guess the Sky (6:30–7:15) · M
 
 **Bild:** „Or guess the year in the daily sky“, eine Runde spielen.
@@ -96,7 +100,7 @@ Zahlen im Text, die `scripts/prep-data.mjs` beim Build prüft: 7.500 Starts, 62 
 
 **M:**
 > Am meisten verändert hat sich das Storytelling. Im Konzept war der Story-Modus eine reine Führung. Im zweiten Konzept kam ein Handy-Spiel dazu, bei dem man Starts mitklopfen musste. Im Test hat das nicht funktioniert: Man kommt mit dem Tippen nicht hinterher. Danach hatten wir ein Höher-Tiefer-Quiz, und zum Schluss das Zeichenspiel. Es lässt die ganze Kurve vorhersagen und zeigt den Unterschied zwischen Erwartung und Daten direkt.
-> Gestrichen haben wir WebXR. Es war gebaut, aber ohne Headset nur im Emulator zeigbar. Auch die Handy-Steuerung fiel weg, weil sie auf einer statischen Seite nicht läuft. Blender-Modelle haben wir nie gebraucht, die Raketen sind Punkte auf der Grafikkarte.
+> Gestrichen haben wir WebXR. Es war gebaut, aber ohne Headset nur im Emulator zeigbar. Die Handy-Steuerung aus dem zweiten Konzept lief nicht auf einer statischen Seite. Sie ist jetzt nur noch als optionaler Mehrspielermodus fürs Zeichenspiel da, lokal im selben Netz. Blender-Modelle haben wir nie gebraucht, die Raketen sind Punkte auf der Grafikkarte.
 > Unser wichtigstes Learning: Erst ein Test mit echten Menschen zeigt, ob eine Interaktion trägt. Und die Schwächen eines Datensatzes muss man nicht verstecken, man kann sie zum Teil der Geschichte machen.
 > Danke fürs Zuschauen!
 

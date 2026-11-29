@@ -60,6 +60,8 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
 
   const outcomeButtons = [...$('f-outcome').querySelectorAll('button')];
   outcomeButtons.forEach((b) => b.addEventListener('click', () => { filter.outcome = +b.dataset.v; applyFilter(); }));
+  const crewButtons = [...$('f-crew').querySelectorAll('button')];
+  crewButtons.forEach((b) => b.addEventListener('click', () => { filter.crewedOnly = b.dataset.v === '1'; applyFilter(); }));
 
   $('reset').addEventListener('click', () => { Object.assign(filter, createFilter(data)); applyFilter(); });
   $('filters-toggle').addEventListener('click', () => document.body.classList.toggle('filters-open')); // small screens
@@ -70,6 +72,7 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
     const on = missionBoxes.filter((b) => b.checked).length;
     $('f-mission-count').textContent = on === missionBoxes.length ? '(all)' : `(${on}/${missionBoxes.length})`;
     outcomeButtons.forEach((b) => b.classList.toggle('on', +b.dataset.v === filter.outcome));
+    crewButtons.forEach((b) => b.classList.toggle('on', (b.dataset.v === '1') === filter.crewedOnly));
     launches.setFilter(filter);
     updateStats();
     renderCard();

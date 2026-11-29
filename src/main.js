@@ -16,6 +16,7 @@ import { createPlayback } from './explore/playback.js';
 import { createExplore } from './explore/explore.js';
 import { createIntro } from './intro/intro.js';
 import { createGame } from './game/game.js';
+import { createDraw } from './draw/draw.js';
 import { loadData, createFilter } from './data.js';
 import { BLOC_COLORS, FAIL_COLOR } from './lib/colors.js';
 
@@ -82,15 +83,17 @@ const playback = createPlayback({ data, launches, rockets, getFilter: () => (cur
 explore = createExplore({ data, view, launches, playback, sites, shells, heatmap });
 const intro = createIntro({ data, view, launches, playback });
 const game = createGame({ data, view, launches, playback, audio, toast });
-const modes = { intro, game, explore };
-const routes = { '': 'intro', '#play': 'game', '#explore': 'explore' };
+const draw = createDraw({ data, view, launches, playback, audio, toast });
+const modes = { intro, draw, game, explore };
+const routes = { '': 'intro', '#play': 'draw', '#sky': 'game', '#explore': 'explore' };
 
 function route() {
   const name = routes[location.hash] ?? 'intro';
   if (name === current) return;
   modes[current]?.leave();
   current = name;
-  document.querySelectorAll('#nav a[data-mode]').forEach((a) => a.setAttribute('aria-current', a.dataset.mode === name ? 'page' : 'false'));
+  const tab = name === 'game' ? 'draw' : name; // the daily sky lives under Play too
+  document.querySelectorAll('#nav a[data-mode]').forEach((a) => a.setAttribute('aria-current', a.dataset.mode === tab ? 'page' : 'false'));
   sites.group.visible = name === 'explore'; // markers are for clicking; elsewhere the rockets show the sites
   modes[name].enter();
 }
@@ -109,6 +112,7 @@ renderer.setAnimationLoop(() => {
   playback.update(dt, now);
   intro.update(now);
   game.update(now);
+  draw.update(now);
   rockets.update(now);
   sites.update(view.camera);
   view.update();
@@ -116,4 +120,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Handy for debugging in the browser console and for scripted UI checks.
-Object.assign(window, { swd: { data, view, playback, explore, intro, game, rockets, launches, sites, heatmap, audio } });
+Object.assign(window, { swd: { data, view, playback, explore, intro, game, draw, rockets, launches, sites, heatmap, audio } });

@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Orbit of History · 7,500 rocket launches, 1957–2024</title>
-    <meta name="description" content="Every rocket launch from 1957 to 2024, replayed on a 3D globe. Watch the sky fill up, then play Guess the Sky: can you tell the year from the orbits alone?" />
+    <meta name="description" content="Every rocket launch from 1957 to 2024, replayed on a 3D globe. Draw how you think the space race went, then watch the data replay. Most people get round two wrong." />
     <meta name="theme-color" content="#02040a" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Orbit of History" />
-    <meta property="og:description" content="7,500 rocket launches, 1957–2024, replayed on a 3D globe. Can you guess the year from the sky?" />
+    <meta property="og:description" content="Draw how you think the space race went, then watch 7,500 real launches replay on a 3D globe. Most people get round two wrong." />
     <meta property="og:image" content="og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='15' fill='%230d1d3d' stroke='%237cc4ff' stroke-width='3'/%3E%3Cellipse cx='32' cy='32' rx='29' ry='11' fill='none' stroke='%23ffb36b' stroke-width='3' transform='rotate(-25 32 32)'/%3E%3Ccircle cx='57' cy='22' r='4' fill='%23fff'/%3E%3C/svg%3E" />
@@ -30,7 +30,7 @@
       </a>
       <nav class="tabs" aria-label="Modes">
         <a href="#" data-mode="intro">Story</a>
-        <a href="#play" data-mode="game">Play</a>
+        <a href="#play" data-mode="draw">Play</a>
         <a href="#explore" data-mode="explore">Explore</a>
       </nav>
       <div class="nav-actions">
@@ -52,7 +52,7 @@
         <h1>Orbit<br />of History</h1>
         <p class="lead">Every launch in the dataset, replayed. Watch the sky above Earth fill up, decade by decade, then find out if you can read it.</p>
         <div class="cta">
-          <a class="btn primary" href="#play">Play Guess the Sky</a>
+          <a class="btn primary" href="#play">Draw the Space Race</a>
           <a class="btn ghost" href="#explore">Explore the data</a>
         </div>
       </div>
@@ -70,7 +70,69 @@
 
     <div id="legend" aria-label="Colors"></div>
 
-    <!-- Play: Guess the Sky -->
+    <!-- Play: Draw the Space Race -->
+    <section id="draw" hidden>
+      <div id="d-start" class="sheet center">
+        <p class="eyebrow">The game · 4 rounds · 3 minutes</p>
+        <h2>Draw the Space Race</h2>
+        <p class="lead">How did 67 years of spaceflight really go? Draw what you think happened, then watch the real launches replay on the globe. Most people get round two wrong.</p>
+        <ol class="steps">
+          <li><span class="num">1</span><span><b>Draw</b> your guess as a line</span></li>
+          <li><span class="num">2</span><span><b>Watch</b> history replay</span></li>
+          <li><span class="num">3</span><span><b>See</b> how close you were</span></li>
+        </ol>
+        <div class="cta stack">
+          <button id="d-start-btn" class="btn primary big">Start drawing</button>
+          <a class="btn ghost" href="#sky">Or guess the year in the daily sky</a>
+        </div>
+        <p id="d-best" class="muted" hidden></p>
+      </div>
+
+      <div id="d-play" hidden>
+        <div class="g-hud">
+          <span class="eyebrow">Draw the Space Race</span>
+          <div id="d-dots" class="dots" aria-hidden="true"></div>
+          <span id="d-globe" class="g-score"></span>
+        </div>
+        <div id="d-panel">
+          <header class="d-head">
+            <p id="d-round" class="eyebrow"></p>
+            <h2 id="d-question"></h2>
+            <p id="d-unit" class="muted"></p>
+          </header>
+          <svg id="d-chart" role="img" aria-label="Line chart: draw your guess from 1962 to 2024"></svg>
+          <div class="d-legend" aria-hidden="true"><span><i class="you"></i>your guess</span><span><i class="data"></i>the data</span></div>
+          <div id="d-actions" class="d-row">
+            <button id="d-clear" class="btn ghost small" hidden>Clear</button>
+            <button id="d-skip" class="link">Not sure? Just show me</button>
+            <span class="spacer"></span>
+            <button id="d-reveal" class="btn primary" disabled>Keep drawing</button>
+          </div>
+          <div id="d-result" class="d-row" hidden aria-live="polite">
+            <div class="d-score"><b id="d-pct">0%</b><span id="d-verdict"></span></div>
+            <p id="d-insight"></p>
+            <button id="d-next" class="btn primary">Next round →</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="d-summary" class="sheet center wide" hidden>
+        <p class="eyebrow">Your Space Race</p>
+        <p class="total"><b id="d-sum-total"></b><span>right</span></p>
+        <h2 id="d-sum-rank"></h2>
+        <p id="d-sum-best" class="muted"></p>
+        <ul id="d-sum-rounds" class="mini-grid"></ul>
+        <p class="muted small-note">White is your guess, orange is the data. Round 4 isn't scored: there the dataset contradicts real history.</p>
+        <div class="cta">
+          <button id="d-share" class="btn primary">Share result</button>
+          <button id="d-save" class="btn ghost">Save image</button>
+          <button id="d-again" class="btn ghost">Play again</button>
+        </div>
+        <p class="muted">Next: <a href="#explore">explore every launch yourself</a> or <a href="#sky">guess the year in the daily sky</a>.</p>
+      </div>
+    </section>
+
+    <!-- Daily mini game: Guess the Sky (#sky) -->
     <section id="game" hidden>
       <div id="g-start" class="sheet center">
         <p class="eyebrow" id="g-daily-label">Daily sky</p>
@@ -157,6 +219,12 @@
         <h4>Outcome</h4>
         <div id="f-outcome" class="seg">
           <button data-v="0" class="on">All</button><button data-v="1">Successful</button><button data-v="2">Failed</button>
+        </div>
+      </section>
+      <section>
+        <h4>Crew</h4>
+        <div id="f-crew" class="seg">
+          <button data-v="0" class="on">All launches</button><button data-v="1">Crewed only</button>
         </div>
       </section>
       <section>

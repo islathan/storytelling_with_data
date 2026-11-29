@@ -29,7 +29,7 @@ export function createIntro({ data, view, launches, playback }) {
       text: 'For the first time, China launches more rockets than Russia, according to the dataset.' },
   ].sort((a, b) => a.y - b.y);
   const ending = { kicker: `${data.minYear}–${data.maxYear}`, title: `${fmt(n)} launches later`,
-    text: 'The sky is full. Can you tell the decades apart? Play Guess the Sky, or explore every launch yourself.' };
+    text: 'The sky is full. Think you know how it got here? Draw it, then see what the data says.' };
 
   let active = false;
   let shown = -1;

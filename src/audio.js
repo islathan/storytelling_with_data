@@ -1,6 +1,7 @@
-// Synthesized sound effects (PLAN.md §9). WebAudio only, no files.
+// Synthesized sound effects and an ambient drone. WebAudio only, no files.
 // The AudioContext starts on the first user gesture (browser autoplay rules).
-// At most MAX_VOICES sounds play at once, so 150 fast taps don't clip.
+// Muted by default: a visitor turns sound on once and the choice is remembered.
+// At most MAX_VOICES sounds play at once, so busy years don't clip.
 
 const MAX_VOICES = 12;
 
@@ -8,11 +9,11 @@ export function createAudio() {
   let ctx = null;
   let master = null;
   let noise = null;
-  let muted = false;
+  let muted = true;
   let voices = 0;
   let lastAmbient = 0;
 
-  try { muted = localStorage.getItem('swd-muted') === '1'; } catch { /* storage blocked */ }
+  try { muted = localStorage.getItem('swd-muted') !== '0'; } catch { /* storage blocked */ }
 
   function ensure() {
     if (ctx) return ctx.state === 'running';
@@ -25,8 +26,31 @@ export function createAudio() {
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const ch = noise.getChannelData(0);
       for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+      drone();
     } catch { ctx = null; }
     return false;
+  }
+  // Two detuned low sines through a slowly breathing low-pass: a quiet space hum.
+  function drone() {
+    const g = ctx.createGain();
+    g.gain.value = 0.05;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 320;
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.07;
+    lfoGain.gain.value = 140;
+    lfo.connect(lfoGain).connect(lp.frequency);
+    for (const [f, type] of [[55, 'sine'], [82.6, 'sine'], [110.3, 'triangle']]) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = f;
+      o.connect(lp);
+      o.start();
+    }
+    lfo.start();
+    lp.connect(g).connect(master);
   }
   const unlock = () => { ensure(); if (ctx?.state === 'suspended') ctx.resume(); };
   addEventListener('pointerdown', unlock);

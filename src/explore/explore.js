@@ -1,23 +1,22 @@
-// Explore mode (PLAN.md §4): timeline with chapter bands and per-bloc sparkline,
-// filters (bloc, outcome, orbit, mission type, era), stats line, detail cards for
-// sites and launches, camera flights, shell/label toggles and the data notice.
+// Explore mode: timeline with chapter bands and per-bloc histogram, filters (bloc,
+// outcome, orbit, mission type, era), stats line, detail cards for sites and launches,
+// camera flights, and the shells / labels / heatmap layers.
 import * as THREE from 'three';
 import { createFilter, passesFilter } from '../data.js';
 import { R } from '../scene/globe.js';
 import { BLOC_COLORS } from '../lib/colors.js';
+import { drawHistogram } from '../lib/histogram.js';
 import { siteCard, launchCard } from './cards.js';
 import { HEAT_WINDOW_YEARS } from '../scene/heatmap.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('en-US');
 
-export function createExplore({ data, view, launches, playback, sites, shells, heatmap, onCard = () => {}, onFinale = () => {} }) {
+export function createExplore({ data, view, launches, playback, sites, shells, heatmap }) {
   const { cats, launches: L } = data;
   const filter = createFilter(data);
   let active = false;
   let card = null; // { type: 'site' | 'launch', index }
-
-  $('range').textContent = `Spaceflight ${data.minYear}–${data.maxYear}`;
 
   // --- filters -------------------------------------------------------------
   const chipGroups = [];
@@ -63,6 +62,7 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
   outcomeButtons.forEach((b) => b.addEventListener('click', () => { filter.outcome = +b.dataset.v; applyFilter(); }));
 
   $('reset').addEventListener('click', () => { Object.assign(filter, createFilter(data)); applyFilter(); });
+  $('filters-toggle').addEventListener('click', () => document.body.classList.toggle('filters-open')); // small screens
 
   function applyFilter() {
     chipGroups.forEach((fn) => fn());
@@ -105,36 +105,15 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
   addEventListener('pointerup', () => (dragging = false));
   time.addEventListener('input', () => playback.seek(+time.value));
 
-  (function drawSparkline() {
-    const svg = $('spark');
-    const W = data.years.length, H = 40;
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const max = Math.max(...data.yearly.map((row) => row.reduce((a, b) => a + b, 0)));
-    let out = '';
-    data.levels.forEach((lv, li) => {
-      const x = lv.from - data.minYear;
-      const w = lv.to - lv.from + 1;
-      out += `<rect class="band" x="${x}" y="0" width="${w}" height="${H}" fill-opacity="${li % 2 ? 0.0 : 0.05}"><title>${lv.title} (${lv.from}–${lv.to}): ${data.levelInsights[li]}</title></rect>`;
-    });
-    data.yearly.forEach((row, yi) => {
-      let y = H;
-      row.forEach((c, b) => {
-        if (!c) return;
-        const h = (c / max) * (H - 12);
-        y -= h;
-        out += `<rect x="${yi + 0.1}" y="${y.toFixed(2)}" width="0.8" height="${h.toFixed(2)}" fill="${BLOC_COLORS[b]}" fill-opacity="0.75"/>`;
-      });
-    });
-    svg.innerHTML = out;
-    // Chapter titles as HTML so the stretched SVG does not distort the text.
-    for (const lv of data.levels) {
-      const span = document.createElement('span');
-      span.className = 'chapter';
-      span.textContent = lv.title;
-      span.style.left = `${((lv.from - data.minYear) / W) * 100}%`;
-      $('track').append(span);
-    }
-  })();
+  drawHistogram($('spark'), data);
+  // Chapter titles as HTML so the stretched SVG does not distort the text.
+  for (const lv of data.levels) {
+    const span = document.createElement('span');
+    span.className = 'chapter';
+    span.textContent = lv.title;
+    span.style.left = `${((lv.from - data.minYear) / data.years.length) * 100}%`;
+    $('track').append(span);
+  }
 
   $('play').addEventListener('click', () => playback.play(!playback.playing));
   const speedButtons = [...$('speed').querySelectorAll('button')];
@@ -153,7 +132,8 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
     const y = Math.floor(playback.timeY);
     $('year-out').textContent = y;
     if (!dragging) time.value = playback.timeY;
-    $('play').textContent = playback.playing ? '⏸' : '▶';
+    $('play').classList.toggle('is-playing', playback.playing);
+    $('play').setAttribute('aria-label', playback.playing ? 'Pause' : 'Play');
     document.body.classList.toggle('playing', playback.playing);
     const now = performance.now();
     if (now - lastStats > 120 || !playback.playing) { lastStats = now; updateStats(); }
@@ -174,8 +154,7 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
   }
   function openCard(type, index) {
     card = { type, index };
-    const c = renderCard();
-    onCard({ title: c.title, subtitle: c.subtitle, rows: c.rows });
+    renderCard();
   }
   $('card-close').addEventListener('click', () => { card = null; renderCard(); });
 
@@ -276,16 +255,6 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
     launches.uniforms.uDim.value = on ? 0.45 : 1; // let the heat show through the points
   };
   toggle('t-heat', (on) => { heatOn = on; setHeat(on); });
-  $('t-finale').addEventListener('click', () => onFinale());
-
-  $('info').addEventListener('click', () => $('notice').showModal());
-  function showNoticeOnce() {
-    let seen = false;
-    try { seen = localStorage.getItem('swd-notice-seen') === '1'; } catch { /* storage blocked */ }
-    if (seen) return;
-    $('notice').showModal();
-    try { localStorage.setItem('swd-notice-seen', '1'); } catch { /* storage blocked */ }
-  }
 
   applyFilter();
   playback.seek(playback.end);
@@ -297,10 +266,10 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
     enter() {
       active = true;
       document.body.classList.add('mode-explore');
+      view.setAutoRotate(false);
       applyFilter();
       setHeat(heatOn);
-      if (!playback.playing) playback.seek(playback.timeY);
-      showNoticeOnce();
+      playback.seek(playback.end);
     },
     leave() {
       active = false;
@@ -308,6 +277,8 @@ export function createExplore({ data, view, launches, playback, sites, shells, h
       setHeat(false);
       document.body.classList.remove('mode-explore');
       $('tooltip').hidden = true;
+      card = null;
+      renderCard();
     },
   };
 }

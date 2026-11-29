@@ -4,12 +4,12 @@
 // - launches are stored column-wise, sorted by time, categorical columns as
 //   indices into `cats`, site/rocket resolved to indices into `sites`/`rockets`
 // - per-site figures are recomputed from launches.csv (the CSV totals are inconsistent)
-// - game targets per bloc and level, story insights, yearly series, coastlines
+// - chapters, story figures, yearly series, coastlines and land dots for the globe
 // - assertions throw so a broken dataset fails `npm run dev` / `npm run build`
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { csvParse, autoType } from 'd3-dsv';
-import { mesh } from 'topojson-client';
+import { mesh, feature } from 'topojson-client';
 
 const require = createRequire(import.meta.url);
 const SRC = 'Space_Missions_and_Launches_1957_to_2024';
@@ -106,43 +106,16 @@ const sites = sitesCsv.map((s, i) => ({
   latitudeAdvantage: s.latitude_advantage,
 }));
 
-// --- levels and game targets -----------------------------------------------
+// --- chapters ---------------------------------------------------------------
 const levels = [
-  { id: 1, title: 'The Race', from: 1957, to: 1969, durationS: 20 },
-  { id: 2, title: 'Cold War Routine', from: 1970, to: 1989, durationS: 30 },
-  { id: 3, title: 'The Slump', from: 1990, to: 2009, durationS: 25 },
-  { id: 4, title: 'The New Boom', from: 2010, to: 2024, durationS: 30 },
+  { id: 1, title: 'The Race', from: 1957, to: 1969 },
+  { id: 2, title: 'Cold War Routine', from: 1970, to: 1989 },
+  { id: 3, title: 'The Slump', from: 1990, to: 2009 },
+  { id: 4, title: 'The New Boom', from: 2010, to: 2024 },
 ];
 const [minYear, maxYear] = [L.year[0], L.year[L.n - 1]];
 assert(levels[0].from === minYear && levels.at(-1).to === maxYear, 'levels do not span the data');
 levels.forEach((lv, i) => i && assert(lv.from === levels[i - 1].to + 1, `gap before level ${lv.id}`));
-const levelOf = (y) => levels.findIndex((lv) => y >= lv.from && y <= lv.to);
-
-const top = (counter) => [...counter.entries()].sort((a, b) => b[1] - a[1]);
-const levelTotals = levels.map(() => 0);
-for (let i = 0; i < L.n; i++) levelTotals[levelOf(L.year[i])]++;
-
-// Launches per bloc and level: the 7×4 space-race grid shown in the finale.
-const game = BLOCS.map((_, b) =>
-  levels.map((lv, li) => {
-    let launchesN = 0, failures = 0;
-    const siteC = new Map();
-    for (let i = 0; i < L.n; i++) {
-      if (L.bloc[i] !== b || levelOf(L.year[i]) !== li) continue;
-      launchesN++;
-      failures += 1 - L.success[i];
-      siteC.set(L.site[i], (siteC.get(L.site[i]) || 0) + 1);
-    }
-    return {
-      launches: launchesN,
-      failRate: launchesN ? +(failures / launchesN).toFixed(3) : 0,
-      shareOfLevel: +(launchesN / levelTotals[li]).toFixed(3),
-      topSite: launchesN ? top(siteC)[0][0] : -1,
-    };
-  }),
-);
-const gameTotal = game.flat().reduce((s, c) => s + c.launches, 0);
-assert(gameTotal === L.n, `grid cells sum to ${gameTotal}, not ${L.n}`);
 
 // --- yearly series ----------------------------------------------------------
 const years = [];
@@ -175,12 +148,16 @@ const avg0004 = Math.round([2000, 2001, 2002, 2003, 2004].reduce((s, y) => s + y
 const share2024 = (b) => pct(...inRange(2020, 2024, (i) => L.bloc[i] === b));
 const russiaShare = pct(...inRange(2020, 2024, (i) => cats.country[L.country[i]] === 'Russia'));
 
+// First year China (bloc 2) launched more rockets than USSR/Russia (bloc 0).
+const chinaOverRussia = years.find((y) => y >= 2000 && yearly[y - minYear][2] > yearly[y - minYear][0]);
+
 const story = {
   ussrShare6569, success60s, peakYear, peak: yearTotal(peakYear), success70s, success80s,
   avg0004, n2024: yearTotal(2024), usa2024: share2024(1), china2024: share2024(2), russia2024: russiaShare,
+  chinaOverRussia,
 };
-// The concept text quotes these figures. If the data changes, update the text in PLAN.md and the concept.
-const expected = { ussrShare6569: 62, success60s: 66, peakYear: 1982, peak: 165, n2024: 265, usa2024: 46, china2024: 30, russia2024: 9 };
+// The concept text and the intro captions quote these figures. If the data changes, check the text.
+const expected = { ussrShare6569: 62, success60s: 66, peakYear: 1982, peak: 165, n2024: 265, usa2024: 46, china2024: 30, russia2024: 9, chinaOverRussia: 2016 };
 for (const [k, v] of Object.entries(expected)) assert(story[k] === v, `story figure ${k} is ${story[k]}, concept says ${v}`);
 
 const levelInsights = [
@@ -191,171 +168,51 @@ const levelInsights = [
 ];
 
 
-// --- quiz: 10 story rounds (PLAN.md "The 10 rounds") --------------------------
-// HL rounds compare a known card with a hidden one; year rounds ask for a year.
-// `expect` pins the answer the round was written for: if the data changes, the
-// build fails here instead of the quiz silently telling a different story.
-const QUIZ = [
-  { chapter: 0, type: 'hl', prompt: 'Who launched more rockets during the space race?',
-    known: { label: 'USA, 1957–1969', bloc: 'USA', from: 1957, to: 1969, metric: 'launches' },
-    hidden: { label: 'USSR, 1957–1969', bloc: 'USSR/Russia', from: 1957, to: 1969, metric: 'launches' },
-    expect: 'higher',
-    insight: 'The USSR led the race: in 1965–1969 it made 62% of all launches, according to the dataset.' },
-  { chapter: 0, type: 'hl', prompt: 'Whose rockets failed more often?',
-    known: { label: 'USSR, 1957–1969', bloc: 'USSR/Russia', from: 1957, to: 1969, metric: 'failRate' },
-    hidden: { label: 'USA, 1957–1969', bloc: 'USA', from: 1957, to: 1969, metric: 'failRate' },
-    expect: 'higher',
-    insight: 'Early American rockets failed even more often than Soviet ones: about two in five, according to the dataset.' },
-  { chapter: 1, type: 'year', prompt: 'In which year of the Cold War were the most rockets launched?',
-    question: 'peakYear', from: 1970, to: 1989, expectYear: 1982,
-    scope: { from: 1970, to: 1989 }, // launches the camera should frame
-    insight: 'Launches became routine: 165 in 1982, the Cold War peak in the dataset.' },
-  { chapter: 1, type: 'hl', prompt: 'Which cosmodrome was busier during the Cold War?',
-    known: { label: 'Baikonur, 1970–1989', sitePrefix: 'Baikonur', from: 1970, to: 1989, metric: 'launches' },
-    hidden: { label: 'Plesetsk, 1970–1989', sitePrefix: 'Plesetsk', from: 1970, to: 1989, metric: 'launches' },
-    expect: 'higher',
-    insight: 'The northern military cosmodrome Plesetsk was the busiest site of the Cold War, according to the dataset.' },
-  { chapter: 2, type: 'hl', prompt: 'What happened after the Soviet Union collapsed?',
-    known: { label: 'USSR/Russia, 1970–1989', bloc: 'USSR/Russia', from: 1970, to: 1989, metric: 'launches' },
-    hidden: { label: 'USSR/Russia, 1990–2009', bloc: 'USSR/Russia', from: 1990, to: 2009, metric: 'launches' },
-    expect: 'lower',
-    insight: 'Russian launches dropped by more than half after the Cold War, according to the dataset.' },
-  { chapter: 2, type: 'hl', prompt: 'A close one: who launched more in the slump years?',
-    known: { label: 'China, 1990–2009', bloc: 'China', from: 1990, to: 2009, metric: 'launches' },
-    hidden: { label: 'Europe, 1990–2009', bloc: 'Europe', from: 1990, to: 2009, metric: 'launches' },
-    expect: 'higher',
-    insight: 'Europe edged out China by just five launches in 1990–2009, according to the dataset. China\'s boom was still to come.' },
-  { chapter: 3, type: 'year', prompt: 'In which year did China first launch more rockets than Russia?',
-    question: 'firstYearAOverB', a: 'China', b: 'USSR/Russia', aLabel: 'China', bLabel: 'Russia', from: 2010, to: 2024, expectYear: 2016,
-    scope: { blocs: ['China', 'USSR/Russia'], from: 2010, to: 2024 },
-    insight: 'From 2016 on, China launched more rockets than Russia in most years, according to the dataset.' },
-  { chapter: 3, type: 'hl', prompt: 'Whose rockets fail more often today?',
-    known: { label: 'USA, 2010–2024', bloc: 'USA', from: 2010, to: 2024, metric: 'failRate' },
-    hidden: { label: 'China, 2010–2024', bloc: 'China', from: 2010, to: 2024, metric: 'failRate' },
-    expect: 'lower',
-    insight: 'In the dataset, Chinese rockets fail far less often than American ones in 2010–2024 (7% vs 17%).' },
-  { chapter: 3, type: 'hl', prompt: 'Is today busier than the Cold War peak?',
-    known: { label: 'All launches in 1982', from: 1982, to: 1982, metric: 'launches' },
-    hidden: { label: 'All launches in 2024', from: 2024, to: 2024, metric: 'launches' },
-    expect: 'higher',
-    insight: '2024 set a new record with 265 launches, 100 more than the Cold War peak, according to the dataset.' },
-  { chapter: 3, type: 'hl', prompt: 'Crewed spaceflight: then and now?',
-    known: { label: 'Crewed launches, 1957–1969', crewed: true, from: 1957, to: 1969, metric: 'launches' },
-    hidden: { label: 'Crewed launches, 2010–2024', crewed: true, from: 2010, to: 2024, metric: 'launches' },
-    expect: 'lower',
-    insight: 'More crewed launches in the 1960s than today? Real history says otherwise. Keep that in mind for the finale.' },
-];
-
-function resolveEntity(e) {
-  const match = { from: e.from, to: e.to, blocs: null, sites: null, crewed: null };
-  if (e.bloc) {
-    const b = BLOCS.indexOf(e.bloc);
-    assert(b >= 0, `quiz: unknown bloc ${e.bloc}`);
-    match.blocs = [b];
-  }
-  if (e.sitePrefix) {
-    match.sites = sites.map((s, i) => (s.name.startsWith(e.sitePrefix) ? i : -1)).filter((i) => i >= 0);
-    assert(match.sites.length, `quiz: no site starts with ${e.sitePrefix}`);
-  }
-  if (e.crewed) match.crewed = 1;
-  let n = 0, failed = 0;
-  for (let i = 0; i < L.n; i++) {
-    if (L.year[i] < e.from || L.year[i] > e.to) continue;
-    if (match.blocs && !match.blocs.includes(L.bloc[i])) continue;
-    if (match.sites && !match.sites.includes(L.site[i])) continue;
-    if (match.crewed !== null && L.crewed[i] !== match.crewed) continue;
-    n++;
-    failed += 1 - L.success[i];
-  }
-  assert(n > 0, `quiz: no launches for ${e.label}`);
-  const value = e.metric === 'failRate' ? failed / n : n;
-  const display = e.metric === 'failRate' ? `${Math.round(value * 100)}% failed` : `${n.toLocaleString('en-US')} launches`;
-  return { label: e.label, metric: e.metric, value, display, match };
-}
-
-/**
- * Camera target for a round: the launch-weighted center of the sites the round is
- * about. `strength` near 1 means the launches cluster in one region; near 0 they are
- * spread around the globe and the game zooms out instead. `site` is the busiest site,
- * named in a caption so a view of e.g. Kourou (French Guiana) explains itself.
- */
-function focusOf({ blocs = null, sites: siteIdx = null, crewed = null, from, to }) {
-  const blocIdx = blocs?.map((b) => (typeof b === 'number' ? b : BLOCS.indexOf(b)));
-  const count = new Array(sites.length).fill(0);
-  for (let i = 0; i < L.n; i++) {
-    if (L.year[i] < from || L.year[i] > to) continue;
-    if (blocIdx && !blocIdx.includes(L.bloc[i])) continue;
-    if (siteIdx && !siteIdx.includes(L.site[i])) continue;
-    if (crewed !== null && crewed !== undefined && L.crewed[i] !== crewed) continue;
-    count[L.site[i]]++;
-  }
-  const rad = Math.PI / 180;
-  let x = 0, y = 0, z = 0, n = 0;
-  count.forEach((c, i) => {
-    if (!c) return;
-    const { lat, lon } = sites[i];
-    x += c * Math.cos(lat * rad) * Math.cos(lon * rad);
-    y += c * Math.cos(lat * rad) * Math.sin(lon * rad);
-    z += c * Math.sin(lat * rad);
-    n += c;
-  });
-  assert(n > 0, `quiz focus: no launches ${from}–${to}`);
-  const len = Math.hypot(x, y, z) / n;
-  const top = count.indexOf(Math.max(...count));
-  return {
-    lat: +(Math.atan2(z, Math.hypot(x, y)) / rad).toFixed(2),
-    lon: +(Math.atan2(y, x) / rad).toFixed(2),
-    strength: +len.toFixed(2),
-    site: top,
-    siteShare: +(count[top] / n).toFixed(2),
-  };
-}
-
-const blocYear = (b, y) => yearly[y - minYear][BLOCS.indexOf(b)];
-const quiz = QUIZ.map((q, idx) => {
-  const where = `quiz round ${idx + 1}`;
-  if (q.type === 'hl') {
-    const known = resolveEntity(q.known);
-    const hidden = resolveEntity(q.hidden);
-    assert(known.metric === hidden.metric, `${where}: metrics differ`);
-    assert(known.value !== hidden.value, `${where}: tie (${known.value})`);
-    const answer = hidden.value > known.value ? 'higher' : 'lower';
-    assert(answer === q.expect, `${where}: answer is ${answer}, the round was written for ${q.expect}`);
-    return { type: 'hl', chapter: q.chapter, prompt: q.prompt, known, hidden, answer, insight: q.insight, focus: focusOf(hidden.match) };
-  }
-  const span = [];
-  for (let y = q.from; y <= q.to; y++) span.push(y);
-  let answer, series;
-  if (q.question === 'peakYear') {
-    const totals = span.map(yearTotal);
-    const max = Math.max(...totals);
-    assert(totals.filter((t) => t === max).length === 1, `${where}: peak year is not unique`);
-    answer = span[totals.indexOf(max)];
-    series = { years: span, a: totals, aLabel: 'All launches' };
-  } else {
-    const a = span.map((y) => blocYear(q.a, y));
-    const b = span.map((y) => blocYear(q.b, y));
-    const i = span.findIndex((_, k) => a[k] > b[k]);
-    assert(i >= 0, `${where}: ${q.a} never exceeds ${q.b}`);
-    answer = span[i];
-    series = { years: span, a, b, aLabel: q.aLabel, bLabel: q.bLabel };
-  }
-  assert(answer === q.expectYear, `${where}: answer is ${answer}, the round was written for ${q.expectYear}`);
-  return { type: 'year', chapter: q.chapter, prompt: q.prompt, from: q.from, to: q.to, answer, series, insight: q.insight, focus: focusOf(q.scope) };
-});
-
 // --- coastlines -------------------------------------------------------------
 const land = require('world-atlas/land-110m.json');
 const coastlines = mesh(land, land.objects.land).coordinates.map((line) =>
   line.map(([lon, lat]) => [+lon.toFixed(2), +lat.toFixed(2)]),
 );
 
+// --- land dots: the globe's dot-matrix continents ----------------------------
+// Rows of evenly spaced dots, kept where they fall on land (planar point-in-polygon
+// on lon/lat; Natural Earth polygons are cut at the antimeridian, so this holds).
+const DOT_DEG = 1.3;
+const polys = feature(land, land.objects.land).features.flatMap((f) =>
+  f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
+const boxes = polys.map((rings) => {
+  const xs = rings[0].map((p) => p[0]), ys = rings[0].map((p) => p[1]);
+  return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+});
+const inRing = (ring, x, y) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+const onLand = (lon, lat) => polys.some((rings, k) => {
+  const [x0, x1, y0, y1] = boxes[k];
+  if (lon < x0 || lon > x1 || lat < y0 || lat > y1) return false;
+  return rings.reduce((inside, ring) => inside !== inRing(ring, lon, lat), false); // even-odd: holes cancel
+});
+const landDots = [];
+for (let lat = -84; lat <= 84; lat += DOT_DEG) {
+  const n = Math.round((360 * Math.cos((lat * Math.PI) / 180)) / DOT_DEG);
+  for (let k = 0; k < n; k++) {
+    const lon = -180 + ((k + (Math.round(lat / DOT_DEG) % 2) * 0.5) * 360) / n;
+    if (onLand(lon, lat)) landDots.push(+lat.toFixed(1), +lon.toFixed(1));
+  }
+}
+assert(onLand(10, 50) && !onLand(-30, 30) && onLand(0, -80), 'land test: Germany, Atlantic, Antarctica');
+
 // --- write ------------------------------------------------------------------
-const data = { cats, sites, rockets, launches: L, levels, levelInsights, game, quiz, years, yearly, yearlyOk, story, coastlines };
+const data = { cats, sites, rockets, launches: L, levels, levelInsights, years, yearly, yearlyOk, story, coastlines, landDots };
 mkdirSync(OUT, { recursive: true });
 const json = JSON.stringify(data);
 writeFileSync(`${OUT}/launches.json`, json);
 console.log(
   `prep-data: ${L.n} launches, ${sites.length} sites, ${rockets.length} rockets, ` +
-  `${coastlines.length} coastlines -> ${OUT}/launches.json (${Math.round(json.length / 1024)} KB)`,
+  `${landDots.length / 2} land dots -> ${OUT}/launches.json (${Math.round(json.length / 1024)} KB)`,
 );

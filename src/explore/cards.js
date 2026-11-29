@@ -1,6 +1,6 @@
 // Detail-on-demand cards for a launch site or a single launch (PLAN.md §4).
-// Each card returns { title, subtitle, rows, html }: `rows` is plain data (also sent
-// to the phone in M3), `html` adds small inline-SVG charts for the big screen.
+// Each card returns { title, subtitle, rows, html }: `rows` is plain data, `html` adds
+// small inline-SVG charts.
 import { passesFilter } from '../data.js';
 import { BLOC_COLORS, FAIL_COLOR } from '../lib/colors.js';
 

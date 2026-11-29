@@ -2,69 +2,203 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Orbit of History</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Orbit of History · 7,500 rocket launches, 1957–2024</title>
+    <meta name="description" content="Every rocket launch from 1957 to 2024, replayed on a 3D globe. Watch the sky fill up, then play Guess the Sky: can you tell the year from the orbits alone?" />
+    <meta name="theme-color" content="#02040a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Orbit of History" />
+    <meta property="og:description" content="7,500 rocket launches, 1957–2024, replayed on a 3D globe. Can you guess the year from the sky?" />
+    <meta property="og:image" content="og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='15' fill='%230d1d3d' stroke='%237cc4ff' stroke-width='3'/%3E%3Cellipse cx='32' cy='32' rx='29' ry='11' fill='none' stroke='%23ffb36b' stroke-width='3' transform='rotate(-25 32 32)'/%3E%3Ccircle cx='57' cy='22' r='4' fill='%23fff'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="scene"></canvas>
+    <div id="loader" aria-live="polite">
+      <div class="loader-orbit"><i></i></div>
+      <p id="loader-text">Loading 7,500 launches…</p>
+    </div>
 
-    <!-- Explore mode (PLAN.md §4) -->
-    <aside id="panel" class="panel">
+    <canvas id="scene" aria-label="3D globe with rocket launches"></canvas>
+    <div id="vignette"></div>
+
+    <header id="nav">
+      <a class="brand" href="#" aria-label="Orbit of History, home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="14" fill="#0d1d3d" stroke="#7cc4ff" stroke-width="3"/><ellipse cx="32" cy="32" rx="29" ry="11" fill="none" stroke="#ffb36b" stroke-width="3" transform="rotate(-25 32 32)"/><circle cx="57" cy="22" r="4" fill="#fff"/></svg>
+        <span>Orbit of History</span>
+      </a>
+      <nav class="tabs" aria-label="Modes">
+        <a href="#" data-mode="intro">Story</a>
+        <a href="#play" data-mode="game">Play</a>
+        <a href="#explore" data-mode="explore">Explore</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="sound" class="icon-btn off" aria-pressed="false" aria-label="Sound">
+          <svg class="on-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <svg class="off-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span class="sound-hint">Sound</span>
+        </button>
+        <button id="about-open" class="icon-btn" aria-label="About this project">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Story: the landing page -->
+    <section id="intro">
+      <div class="hero">
+        <p class="eyebrow">7,500 rocket launches · 1957–2024</p>
+        <h1>Orbit<br />of History</h1>
+        <p class="lead">Every launch in the dataset, replayed. Watch the sky above Earth fill up, decade by decade, then find out if you can read it.</p>
+        <div class="cta">
+          <a class="btn primary" href="#play">Play Guess the Sky</a>
+          <a class="btn ghost" href="#explore">Explore the data</a>
+        </div>
+      </div>
+      <div class="clock" aria-live="off">
+        <span id="i-year" class="year">1957</span>
+        <span class="count"><b id="i-count">0</b> launches</span>
+      </div>
+      <article id="i-caption" class="caption" aria-live="polite">
+        <p id="i-kicker" class="kicker"></p>
+        <h2 id="i-title"></h2>
+        <p id="i-text"></p>
+      </article>
+      <div class="progress" aria-hidden="true"><div id="i-progress"></div><div id="i-ticks"></div></div>
+    </section>
+
+    <div id="legend" aria-label="Colors"></div>
+
+    <!-- Play: Guess the Sky -->
+    <section id="game" hidden>
+      <div id="g-start" class="sheet center">
+        <p class="eyebrow" id="g-daily-label">Daily sky</p>
+        <h2>Guess the Sky</h2>
+        <p class="lead">Five skies above Earth, five secret years between 1957 and 2024. Watch the rockets, read the orbits, and place each sky on the timeline.</p>
+        <ul class="howto">
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 3"/></svg></span><span><b>A fuller sky</b> means a later year: payloads stay in orbit.</span></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="9" r="3" fill="#ffa94d"/><circle cx="16" cy="8" r="3" fill="#4dabf7"/><circle cx="12" cy="16" r="3" fill="#ffd43b"/></svg></span><span><b>Colors</b> show who is launching, red flashes are failures.</span></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V12M10 19V7M15 19V10M20 19V4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span><b>Count</b> the year's launches and find the matching bar on the timeline.</span></li>
+        </ul>
+        <div class="cta stack">
+          <button id="g-play-daily" class="btn primary big">Play today's sky</button>
+          <div id="g-daily-done" class="daily-done" hidden>
+            <span>Today: <b id="g-daily-score"></b> <span id="g-daily-tiles"></span></span>
+            <button id="g-daily-share" class="btn ghost small">Share</button>
+          </div>
+          <button id="g-practice" class="btn ghost">Practice with random years</button>
+        </div>
+      </div>
+
+      <div id="g-play" hidden>
+        <div class="g-hud">
+          <span id="g-mode" class="eyebrow"></span>
+          <div id="g-dots" aria-hidden="true"></div>
+          <span class="g-score"><b id="g-total">0</b> pts</span>
+        </div>
+        <div class="g-prompt">
+          <p id="g-round" class="eyebrow"></p>
+          <h2>What year is this sky?</h2>
+          <div class="g-clue"><span><b id="g-clue-n">0</b> launches this year so far</span><span id="g-clue-mix" aria-hidden="true"></span></div>
+        </div>
+        <div id="g-picker">
+          <output id="g-guess" aria-live="polite">1990</output>
+          <div id="g-track" role="slider" tabindex="0" aria-label="Your guess, a year">
+            <svg id="g-hist" aria-hidden="true"></svg>
+            <div id="g-span" hidden></div>
+            <div id="g-mark-guess" class="mark"></div>
+            <div id="g-mark-answer" class="mark answer" hidden></div>
+          </div>
+          <div id="g-axis" aria-hidden="true"></div>
+          <div class="picker-row">
+            <p class="keys muted">← → move · Shift for 10 years · Enter locks in</p>
+            <button id="g-lock" class="btn primary">Lock in</button>
+          </div>
+        </div>
+      </div>
+
+      <aside id="g-result" class="sheet" hidden aria-live="polite">
+        <p id="g-res-eyebrow" class="eyebrow"></p>
+        <div class="pts-row"><b id="g-res-pts">+0</b><span id="g-res-off"></span></div>
+        <h3><span id="g-res-year"></span> <span id="g-res-chapter"></span></h3>
+        <ul id="g-res-facts" class="facts"></ul>
+        <p id="g-res-site" class="muted"></p>
+        <ul id="g-res-notes" class="notes"></ul>
+        <button id="g-next" class="btn primary">Next sky →</button>
+      </aside>
+
+      <div id="g-summary" class="sheet center" hidden>
+        <p id="g-sum-eyebrow" class="eyebrow"></p>
+        <p class="total"><b id="g-sum-total"></b><span id="g-sum-max"></span></p>
+        <h2 id="g-sum-rank"></h2>
+        <ul id="g-sum-rows" class="rows"></ul>
+        <div class="cta">
+          <button id="g-share" class="btn primary">Share result</button>
+          <button id="g-again" class="btn ghost">Play again</button>
+          <a class="btn ghost" href="#explore">Explore the data</a>
+        </div>
+        <p id="g-sum-next" class="muted"></p>
+      </div>
+    </section>
+
+    <!-- Explore -->
+    <button id="filters-toggle" class="btn ghost small">Filters</button>
+    <aside id="panel" class="glass">
       <header>
-        <h1>Orbit of History <small id="range"></small></h1>
-        <button id="info" class="icon" title="About the data" aria-label="About the data">i</button>
+        <h3 class="panel-title">Filters</h3>
+        <button id="reset" class="link">Reset</button>
       </header>
       <section>
-        <h3>Country / bloc</h3>
+        <h4>Country / bloc</h4>
         <div id="f-bloc" class="chips"></div>
       </section>
       <section>
-        <h3>Outcome</h3>
+        <h4>Outcome</h4>
         <div id="f-outcome" class="seg">
           <button data-v="0" class="on">All</button><button data-v="1">Successful</button><button data-v="2">Failed</button>
         </div>
       </section>
       <section>
-        <h3>Orbit</h3>
+        <h4>Orbit</h4>
         <div id="f-orbit" class="chips"></div>
       </section>
       <section>
         <details id="f-mission">
-          <summary><h3>Mission type <span id="f-mission-count"></span></h3></summary>
-          <div class="mission-actions"><button data-all="1">All</button><button data-all="0">None</button></div>
+          <summary><h4>Mission type <span id="f-mission-count"></span></h4></summary>
+          <div class="mission-actions"><button data-all="1" class="link">All</button><button data-all="0" class="link">None</button></div>
           <div id="f-mission-list"></div>
         </details>
       </section>
       <section>
-        <h3>Rocket era</h3>
+        <h4>Rocket era</h4>
         <div id="f-era" class="chips"></div>
       </section>
-      <footer>
-        <div id="stats"></div>
-        <button id="reset">Reset filters</button>
-      </footer>
+      <p id="stats"></p>
     </aside>
 
-    <div id="toggles">
+    <div id="toggles" role="group" aria-label="Layers">
       <button id="t-shells" class="on" aria-pressed="true">Orbit shells</button>
       <button id="t-labels" class="on" aria-pressed="true">Labels</button>
       <button id="t-heat" aria-pressed="false" title="Launches per site in the last 5 years (filters apply)">Heatmap</button>
-      <button id="t-finale" title="Jump to the end of the story">Finale</button>
-      <button id="t-game" class="primary">Play the game</button>
     </div>
 
-    <aside id="card" class="panel" hidden>
-      <button id="card-close" class="icon" aria-label="Close">×</button>
+    <aside id="card" class="glass" hidden>
+      <button id="card-close" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
       <p id="card-sub" class="eyebrow"></p>
       <h2 id="card-title"></h2>
       <div id="card-body"></div>
     </aside>
 
-    <footer id="timeline" class="panel">
-      <button id="play" class="icon big" aria-label="Play">▶</button>
+    <footer id="timeline" class="glass">
+      <button id="play" class="play-btn" aria-label="Play">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+      </button>
       <div id="track">
-        <svg id="spark" preserveAspectRatio="none"></svg>
+        <svg id="spark" aria-hidden="true"></svg>
         <input id="time" type="range" step="any" aria-label="Year" />
       </div>
       <output id="year-out"></output>
@@ -73,101 +207,24 @@
       </div>
     </footer>
 
-
-    <!-- Game mode: Higher/Lower story quiz (PLAN.md "Game") -->
-    <div id="game" hidden>
-      <section id="start" class="overlay" hidden>
-        <p class="eyebrow">Storytelling with Data · FHV 2026</p>
-        <h1>Orbit of History</h1>
-        <p class="lead">7,500 rocket launches, 1957–2024. Ten rounds of higher or lower through the history of spaceflight. Guess first, then watch what the dataset says.</p>
-        <div class="start-actions">
-          <button id="start-play" class="primary big">Play with your phone</button>
-          <button id="start-explore" class="big">Just explore</button>
-        </div>
-      </section>
-
-      <section id="lobby" class="overlay" hidden>
-        <h2>Join with your phone</h2>
-        <div id="qr-box">
-          <canvas id="qr" width="220" height="220"></canvas>
-          <div>
-            <p class="muted">Room code</p>
-            <p id="qr-code" class="code">····</p>
-            <p id="qr-url" class="muted small"></p>
-          </div>
-        </div>
-        <p id="lobby-status"></p>
-        <p id="lobby-hint" class="muted small">Phone can't open the page? Both devices must be on the same network (a phone hotspot works),
-          and the laptop's firewall must allow the port: <code>sudo ufw allow <span class="lobby-port">5173</span>/tcp</code>
-          (close it again with <code>sudo ufw delete allow <span class="lobby-port">5173</span>/tcp</code>).</p>
-        <div class="start-actions">
-          <button id="lobby-start" class="primary">Start on this screen</button>
-          <button id="lobby-back">Back to explore</button>
-        </div>
-      </section>
-
-      <div id="g-hud" hidden>
-        <header id="g-top">
-          <p id="g-chapter" class="eyebrow"></p>
-          <h2 id="g-prompt"></h2>
-          <p id="g-year"></p>
-          <p id="g-focus" class="muted small"></p>
-        </header>
-        <div id="g-status">
-          <p id="g-round" class="muted small"></p>
-          <div id="g-progress"></div>
-          <p id="g-score"></p>
-        </div>
-
-        <section id="g-question">
-          <div id="q-hl-area" hidden>
-            <div class="q-cards">
-              <div class="q-card known"><span class="q-label" id="q-known-label"></span><b id="q-known-value"></b></div>
-              <div class="q-vs">vs</div>
-              <div class="q-card" id="q-hidden-card">
-                <span class="q-label" id="q-hidden-label"></span><b id="q-hidden-value">?</b>
-                <div id="q-bar" hidden><div id="q-bar-fill"></div><i id="q-bar-mark" title="known value"></i></div>
-                <span id="q-guess-tag" class="muted small"></span>
-              </div>
-            </div>
-            <div id="q-hl-buttons" class="q-actions">
-              <button id="q-higher" class="hl higher">Higher ▲</button>
-              <button id="q-lower" class="hl lower">Lower ▼</button>
-            </div>
-          </div>
-          <div id="q-year-area" hidden>
-            <p id="q-year-range" class="muted"></p>
-            <div class="q-year-row">
-              <output id="q-year-value"></output>
-            </div>
-            <div id="q-year-buttons" class="q-actions">
-              <button id="q-minus" aria-label="One year earlier">−</button>
-              <button id="q-plus" aria-label="One year later">+</button>
-              <button id="q-lock" class="primary">Lock in</button>
-            </div>
-            <svg id="q-chart" viewBox="0 0 340 120" hidden></svg>
-          </div>
-          <p class="muted small keys">↑/↓ higher/lower · ←/→ year · Enter continue · Esc explore</p>
-        </section>
-        <aside id="g-grid" class="panel" hidden></aside>
-      </div>
-
-      <section id="g-card" class="panel" hidden>
-        <p id="g-card-eyebrow" class="eyebrow"></p>
-        <h2 id="g-card-title"></h2>
-        <div id="g-card-body"></div>
-        <div id="g-card-actions"></div>
-      </section>
-    </div>
-
-    <button id="sound" class="icon" title="Sound on/off (M)" aria-label="Toggle sound">♪</button>
     <div id="tooltip" hidden></div>
+    <div id="toast" role="status" aria-live="polite"></div>
 
-    <dialog id="notice">
-      <h2>About this data</h2>
-      <p>This dataset (Kaggle, "Space Missions and 7500 Launches 1957–2024") is partly synthetic, e.g. a crewed "Juno I" launch in 1988. The numbers describe <em>the dataset</em>, not verified space history.</p>
-      <p>Launch cost is missing for 64% of launches and is not used. Rocket altitudes are not to scale.</p>
-      <form method="dialog"><button>Got it</button></form>
+    <dialog id="about">
+      <p class="eyebrow">About</p>
+      <h2>Orbit of History</h2>
+      <p>An interactive replay of 7,500 rocket launches from 1957 to 2024. Every glowing point is a payload resting in the orbit it reached: low orbits close to the surface, geostationary ones far out (not to scale). Red marks on the ground are failed launches.</p>
+      <h3>How much should you trust this data?</h3>
+      <ul>
+        <li>The dataset is partly synthetic: it has a crewed "Juno I" launch in 1988, and lists Sputnik's fuel as LOX/LH2.</li>
+        <li>It counts more crewed launches in the 1960s than in 2010–2024, which real history contradicts.</li>
+        <li>Countries are coarse buckets; USSR and Russia are shown as one bloc so the story doesn't break off in 1991.</li>
+        <li>Totals per site and organization in the source files don't match the launch list, so everything here is counted from the launch list itself.</li>
+      </ul>
+      <p class="muted">So everything you see describes <em>the dataset</em>, not verified space history. Source: "Space Missions and 7500 Launches 1957–2024" by S. Nefedov, Kaggle.</p>
+      <h3>Made by</h3>
+      <p>Elias Sohm and Matthias Hefel, for the course <em>Storytelling with Data</em> at FHV Vorarlberg University of Applied Sciences, 2026. Built with three.js. Every visual and sound is generated in your browser from the data: no images, no audio files.</p>
+      <form method="dialog"><button class="btn primary">Back to the sky</button></form>
     </dialog>
 
     <script type="module" src="/src/main.js"></script>

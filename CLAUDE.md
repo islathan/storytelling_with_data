@@ -4,35 +4,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Prototype in progress: Vite + Three.js (vanilla JS, no framework). Implementation follows `PLAN.md` (M1–M5 done: data, explore, phone link, sound, Higher/Lower quiz; a WebXR mode was built and removed again; M7 = docs and video, due 2026-11-29). No linter; unit tests only for the pure quiz rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). No Blender models are used: rockets are GPU points, the Earth is coastlines from world-atlas.
+Branch `experimental-redesign-1`: the course prototype redesigned as a public website (see the top section of `PLAN.md`). Vite + Three.js (vanilla JS, no framework). Three modes routed by URL hash: Story (`#`, landing page), Play (`#play`, "Guess the Sky") and Explore (`#explore`). No linter; unit tests only for the pure game rules. Requires Node 20+ (Vite is pinned to 6.x so Node 20 keeps working). No Blender models or image textures: rockets are GPU points, the Earth is dot-matrix land plus coastlines from world-atlas.
 
 ## Commands
 
 - `npm install`
-- `npm run dev`: runs `prep-data`, then starts the Vite dev server on the LAN. Required for phone play: the phone opens `/phone.html?room=CODE` (QR on the start screen). On networks that block device-to-device traffic (university Wi-Fi), use a laptop or phone hotspot.
-- `npm run build`: runs `prep-data`, then builds to `dist/`
-- `npm run preview`: serves the build; phone play only works under `npm run dev`
+- `npm run dev`: runs `prep-data`, then starts the Vite dev server
+- `npm run build`: runs `prep-data`, then builds a static site to `dist/` (relative paths, `base: './'`, deployable anywhere)
+- `npm run preview`: serves the build
 - `npm run prep-data`: regenerates `public/data/launches.json` from the CSVs
 - `npm test`: runs `node --test` on `test/**/*.test.mjs`
 
-`public/data/` is generated and gitignored. If the app 404s on `/data/launches.json`, run `prep-data`.
+`public/data/` is generated and gitignored. If the app fails to load `data/launches.json`, run `prep-data`. `public/og.jpg` is the link-preview image (a screenshot of the Story mode at 2024).
 
-UI changes were checked with Playwright (headless Chromium with SwiftShader WebGL, a second page as the phone), driven from outside the repo; there are no committed UI tests. `window.swd` gives such scripts access to the app's objects.
+UI changes were checked with puppeteer-core driving the system Chrome (SwiftShader WebGL) from outside the repo; there are no committed UI tests. `window.swd` gives such scripts access to the app's objects (data, view, playback, intro, game, explore, …).
 
 ## Code layout
 
-- `scripts/prep-data.mjs` turns the CSVs into one compact JSON file (base schema in `PLAN.md`, "Original plan" §1; since then also `quiz` with per-round `focus`, and a slimmer `game` grid). Launches are sorted by time and stored column-wise; categorical columns are indices into `cats`; `site`/`rocket` are indices into `sites`/`rockets`; `bloc` merges USSR+Russia (7 blocs). It also precomputes the 10 quiz rounds (`QUIZ` spec → values, answers, `match` filters for the reveal), the 7×4 bloc×era grid, story insights, yearly series and coastlines, and throws if the data, the concept's quoted figures or any quiz answer stop matching.
-- `src/main.js` only boots: loads data (`src/data.js`), builds the scene from `src/scene/*` and runs the render loop. Uses top-level `await`, which is why `vite.config.js` sets `build.target` to `es2022`. `window.swd` exposes data, view, playback etc. for console debugging and Playwright checks.
+- `scripts/prep-data.mjs` turns the CSVs into one compact JSON file. Launches are sorted by time and stored column-wise; categorical columns are indices into `cats`; `site`/`rocket` are indices into `sites`/`rockets`; `bloc` merges USSR+Russia (7 blocs). It also outputs the 4 chapters (`levels`) with `levelInsights`, `story` figures (asserted, e.g. peak year 1982, China first out-launches Russia in 2016), yearly series, coastlines and `landDots` (lat/lon pairs on a 1.3° grid kept by planar point-in-polygon on world-atlas land), and throws if any quoted figure stops matching.
+- `src/main.js` boots: loads data (`src/data.js`, fetched relative to `import.meta.env.BASE_URL`), builds the scene, routes between the modes by `location.hash` (each mode has `enter()`/`leave()`), owns the sound toggle, toast, legend and About dialog, and runs the render loop. Playback uses explore's filter only in explore; the other modes always show everything. Uses top-level `await`, which is why `vite.config.js` sets `build.target` to `es2022`.
+- `src/scene/camera.js`: renderer, `UnrealBloomPass` at half resolution, OrbitControls (auto-rotate when idle), camera flights (`flyTo` returns a promise), `setShift(fx, fy)` to move the globe on screen via `setViewOffset` (picking still works because the projection includes it), `idleFor()` seconds since the visitor last moved the globe.
+- `src/scene/globe.js`: shaded ocean sphere, dot-matrix land, faint coastlines, atmosphere, `createStars()`. Point sizes are capped so they don't balloon when zoomed in.
 - `src/data.js` derives per-launch values on load: fractional year `tY`, resting position `rest` (shell point for successes, red ground mark near the site for failures), pad position `surface`, time-sorted `order`. It also holds `ORBIT_RADIUS` (not to scale) and `passesFilter`, which must stay in sync with the point shader.
-- `src/scene/launches.js`: all launch points; time, travel delay and filter bitmasks are uniforms (three r170 compiles ShaderMaterial as GLSL ES 3.00, so `int` bit ops work). `src/scene/rockets.js`: GPU ring buffer of 1,024 rockets with trails, motion computed in the vertex shader from the fire time. `src/explore/playback.js`: continuous time, fires rockets as time passes; shared with the game.
-- `src/explore/explore.js` + `cards.js`: filters, timeline with chapter bands, stats line, site/launch detail cards, click picking (sites by ray distance, launches by screen-space nearest point with globe occlusion).
-- `src/game/rules.js` holds the pure quiz rules (higher/lower check, year points 100 − 25·|off|, ±1 year counts as correct, +50 streak bonus), tested in `test/rules.test.mjs`.
-- Phone link: `scripts/vite-relay.mjs` is a Vite plugin that relays `swd:*` custom events between the screen and phones over Vite's own WebSocket (rooms with 4-letter codes, 2 s pings, 6 s timeout) and serves `/__swd/info` (LAN URLs for the QR). `src/net/link.js` wraps `import.meta.hot` on both pages and is a stub in production builds. No separate backend.
-- `src/game/game.js`: Higher/Lower quiz state machine (START → LOBBY → QUESTION → REVEAL → RESULT → … → SUMMARY → FINALE → explore), driven by phone messages or ↑/↓, ←/→, Enter, Esc on the big screen. The HL reveal replays only the hidden card's launches (`match`) while its counter climbs against the known value; year rounds scrub the timeline and draw an SVG chart. Every round flies the camera to its precomputed `focus` (launch-weighted center of the round's sites; zooms out when the launches are spread) and names the busiest site in a caption, because e.g. Europe's launches leave from Kourou in French Guiana. `grid.js` renders the 7×4 space-race grid in the finale. `phone.html` + `src/phone/*` is the controller; it only renders the screen's `state` messages.
-- `src/scene/heatmap.js`: surface heat from per-site launch counts in a 5-year window (Gaussian per site in the fragment shader); `src/scene/sites.js` merges sites within 3° into clusters when the camera is farther than 3.0. Both get their counts from the single pass in `explore.js` `updateStats()`. `src/audio.js`: synthesized WebAudio effects hooked to `rockets.onFire` and game events; M mutes.
-- `src/lib/colors.js` (bloc palette, failure red, heat ramp) and `src/lib/rng.js` (seeded RNG, string hash) are shared helpers. `scripts/fix-concept-v2-pdf.py` (PyMuPDF) produced the fixed v2 concept PDF; it is not part of the app.
-- Modes: the app opens on the game start screen; `body.mode-game` / `body.mode-explore` switch which HUD is visible. `explore.enter()` / `leave()` restore explore filters and pause playback.
-- `index.html` and `src/style.css` hold the HUD: filter panel, toggles, detail card, timeline, data notice dialog, and the game's start screen, QR lobby (with a firewall hint), question cards, progress strip and result card.
+- `src/scene/launches.js`: all launch points; time, travel delay and filter bitmasks are uniforms (three r170 compiles ShaderMaterial as GLSL ES 3.00, so `int` bit ops work). `src/scene/rockets.js`: GPU ring buffer of 1,024 rockets with trails. `src/explore/playback.js`: continuous time, fires rockets as time passes; shared by all modes.
+- `src/intro/intro.js`: Story mode. Plays the whole history at speed 2.1 (about 48 s), shows captions at chapter starts with camera flights (skipped if the visitor moved the globe in the last 5 s), holds 9 s on the full sky, loops.
+- `src/game/game.js`: Guess the Sky (OFF → START → GUESS → REVEAL → RESULT → … → SUMMARY). The secret year replays in a 6 s loop under every phase of a round; the year picker is a custom `role="slider"` over the per-year histogram so the handle lines up with the bars. Daily result is stored in localStorage (`swd-daily`). `src/game/rules.js` (score, year picking, daily seed and number from 2026-11-29, tiles, ranks, share text) is pure and tested in `test/rules.test.mjs`. `src/facts.js` builds the result card's facts for a year.
+- `src/explore/explore.js` + `cards.js`: filters, timeline with chapter bands, stats line, site/launch detail cards, click picking (sites by ray distance, launches by screen-space nearest point with globe occlusion). Site markers are only visible in explore.
+- `src/scene/heatmap.js`: surface heat from per-site launch counts in a 5-year window; `src/scene/sites.js` merges sites within 3° into clusters when the camera is farther than 3.0. Both get their counts from `explore.js` `updateStats()`. `src/audio.js`: synthesized WebAudio effects plus a quiet ambient drone, muted by default (choice stored in `swd-muted`); M toggles.
+- `src/lib/colors.js` (bloc palette, failure red, heat ramp, `colorizeBlocs()` for story text), `src/lib/histogram.js` (stacked per-year bars, used by explore and the game), `src/lib/rng.js` (seeded RNG, string hash). `scripts/fix-concept-v2-pdf.py` (PyMuPDF) produced the fixed v2 concept PDF; it is not part of the app.
+- `index.html` and `src/style.css` hold the loader, nav, Story HUD, game screens, explore HUD, About dialog and toast. Body classes `mode-intro` / `mode-game` / `mode-explore` and `data-phase` (game) switch what is visible; layouts change at 860 px for phones.
 
 ## Context: university assignment
 
@@ -71,4 +71,4 @@ Caveats to keep in mind when telling stories:
 
 - Launch sites have real lat/lon, so the globe with sites as anchors is the spatial base. Time (1957–2024, via `year`) is the animation and filter axis.
 - Keep the data layer separate from rendering. Extend `prep-data.mjs` when a view needs new fields.
-- Everything runs locally: no CDN fetches at runtime. Phone play goes through the Vite dev server, not a separate backend.
+- Everything runs locally: no CDN fetches at runtime (fonts come from `@fontsource-variable/*` and are bundled). The site must work as a static build.

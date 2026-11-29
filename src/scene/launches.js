@@ -58,7 +58,7 @@ export function createLaunchPoints(data, renderer) {
         vFresh = ok ? exp(-age * 4.0) : 0.0; // newly arrived points flare up briefly
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         float size = uSize * (aFailed > 0.5 ? 0.7 : 1.0) * (1.0 + 1.5 * vFresh);
-        gl_PointSize = ok ? size * (2.0 / -mv.z) : 0.0;
+        gl_PointSize = ok ? min(size * (2.0 / -mv.z), size * 1.6) : 0.0;
         gl_Position = ok ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `

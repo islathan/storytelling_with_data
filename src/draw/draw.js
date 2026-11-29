@@ -67,11 +67,6 @@ export function createDraw({ data, view, launches, playback, audio, toast, link 
   function openLobby() {
     setPhase('LOBBY');
     showOnly('d-lobby');
-    if (!team.available) {
-      $('t-box').innerHTML = '<p class="lead">Play together needs the local dev server: run <code>npm run dev</code> on this computer, then open this page from there.</p>';
-      $('t-start').hidden = true;
-      return;
-    }
     team.openLobby();
     $('t-start').focus({ preventScroll: true });
   }
@@ -352,6 +347,7 @@ export function createDraw({ data, view, launches, playback, audio, toast, link 
   $('d-clear').addEventListener('click', () => chart.clear());
   $('d-next').addEventListener('click', next);
   $('d-again').addEventListener('click', () => (s.team ? startTogether() : start()));
+  $('d-together').hidden = !team.available; // static builds (GitHub Pages) have no relay
   $('d-together').addEventListener('click', openLobby);
   $('t-start').addEventListener('click', startTogether);
   $('t-back').addEventListener('click', () => { team.stop(); showStart(); });

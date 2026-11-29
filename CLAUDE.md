@@ -13,7 +13,8 @@ Branch `experimental-redesign-1`: the course prototype redesigned as a public we
 - `npm run build`: runs `prep-data`, then builds a static site to `dist/` (relative paths, `base: './'`, deployable anywhere)
 - `npm run preview`: serves the build
 - `npm run prep-data`: regenerates `public/data/launches.json` from the CSVs
-- `npm test`: runs `node --test` on `test/**/*.test.mjs`
+- `npm test`: runs `node --test` on `test/**/*.test.mjs` (the glob needs Node 21+)
+- Deploy: `.github/workflows/pages.yml` builds and publishes to GitHub Pages on every push to `experimental-redesign-1`. Builds leave out `phone.html` and hide the "Play together" button (no relay without the dev server)
 
 `public/data/` is generated and gitignored. If the app fails to load `data/launches.json`, run `prep-data`. `public/og.jpg` is the link-preview image (a screenshot of the Story mode at 2024).
 
